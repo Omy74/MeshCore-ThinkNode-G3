@@ -107,8 +107,6 @@ jobs:
           s = s.replace("'\"password\"'", "'\"" + PW + "\"'")
           assert "'\"" + old_name + "\"'" in s, "nome predefinito non trovato"
           s = s.replace("'\"" + old_name + "\"'", "'\"" + NAME + "\"'")
-          if ROOM and WEB:
-              s = s.replace("  -D LORA_CR=8\n", "  -D LORA_CR=8\n  -D G3WEB_ROOM=1\n  -D G3WEB_MSG_PORT=" + MSGPORT + "\n  -D G3WEB_MSG_PW='\"" + MSGPW + "\"'\n")
           if ROOM:
               assert "ROOM_PASSWORD='\"hello\"'" in s, "password stanza predefinita non trovata"
               s = s.replace("ROOM_PASSWORD='\"hello\"'", "ROOM_PASSWORD='\"" + ROOMPW + "\"'")
@@ -118,6 +116,8 @@ jobs:
           if BOARD != 'Heltec V3':
               # G3: livello LED e wrapper con LED RX
               s = s.replace("  -D LORA_CR=8\n", "  -D LORA_CR=8\n  -D G3WEB_ETH_PROBE=1\n  -D G3_RX_LED_ON=" + os.environ['LEVEL'] + "\n")
+              if ROOM and WEB:
+                  s = s.replace("  -D LORA_CR=8\n", "  -D LORA_CR=8\n  -D G3WEB_ROOM=1\n  -D G3WEB_MSG_PORT=" + MSGPORT + "\n  -D G3WEB_MSG_PW='\"" + MSGPW + "\"'\n")
               wr = "-D WRAPPER_CLASS=CustomSX1262Wrapper"
               assert wr in s, "WRAPPER_CLASS non trovato"
               s = s.replace(wr, "-D WRAPPER_CLASS=ThinkNodeG3Wrapper")
