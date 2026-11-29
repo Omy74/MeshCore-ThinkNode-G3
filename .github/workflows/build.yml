@@ -7,6 +7,7 @@ on:
         type: choice
         options:
           - ThinkNode G3
+          - ThinkNode G3 Room Server
           - Heltec V3
         default: ThinkNode G3
       admin_password:
@@ -14,6 +15,10 @@ on:
         required: true
       advert_name:
         description: Nome del repeater (vuoto = nome predefinito della scheda)
+        required: false
+        default: ''
+      room_password:
+        description: Solo Room Server - password della stanza (solo lettere/numeri, vuoto = hello)
         required: false
         default: ''
       link_led_level:
@@ -42,7 +47,7 @@ jobs:
           python-version: "3.11"
       - run: pip install platformio
       - name: Importa variante G3 (PR 3570)
-        if: ${{ inputs.board == 'ThinkNode G3' }}
+        if: ${{ inputs.board != 'Heltec V3' }}
         run: |
           git fetch --depth=1 origin pull/3570/head
           git checkout FETCH_HEAD -- variants/thinknode_g3
@@ -53,16 +58,25 @@ jobs:
           NAME: ${{ inputs.advert_name }}
           LEVEL: ${{ inputs.link_led_level }}
           WEB: ${{ inputs.web_ui }}
+          ROOMPW: ${{ inputs.room_password }}
         run: |
           python3 - <<'EOF'
           import os, re
           BOARD = os.environ['BOARD']
           PW = os.environ['PW']
           assert re.fullmatch(r'[A-Za-z0-9]+', PW), "La password deve contenere solo lettere e numeri"
+          ROOM = BOARD == 'ThinkNode G3 Room Server'
+          ROOMPW = os.environ['ROOMPW'].strip() or 'hello'
+          assert re.fullmatch(r'[A-Za-z0-9]+', ROOMPW), "La password della stanza deve contenere solo lettere e numeri"
+          WEB = os.environ['WEB'] == 'true' and not ROOM    # il Room Server e' il firmware semplice, senza pagina web
           if BOARD == 'Heltec V3':
               d = 'variants/heltec_v3/'
               pioenv = 'Heltec_v3_repeater'
               old_name = 'Heltec Repeater'
+          elif ROOM:
+              d = 'variants/thinknode_g3/'
+              pioenv = 'ThinkNode_G3_room_server'
+              old_name = 'ThinkNode G3 Room'
           else:
               d = 'variants/thinknode_g3/'
               pioenv = 'ThinkNode_G3_repeater'
@@ -77,6 +91,9 @@ jobs:
           s = s.replace("'\"password\"'", "'\"" + PW + "\"'")
           assert "'\"" + old_name + "\"'" in s, "nome predefinito non trovato"
           s = s.replace("'\"" + old_name + "\"'", "'\"" + NAME + "\"'")
+          if ROOM:
+              assert "ROOM_PASSWORD='\"hello\"'" in s, "password stanza predefinita non trovata"
+              s = s.replace("ROOM_PASSWORD='\"hello\"'", "ROOM_PASSWORD='\"" + ROOMPW + "\"'")
           pwr = "  -D LORA_TX_POWER=22\n"
           assert pwr in s, "LORA_TX_POWER non trovato"
           s = s.replace(pwr, pwr + "  -D LORA_CR=8\n")
@@ -145,7 +162,7 @@ jobs:
               """)
 
           # interfaccia web: copia i file e aggancia tre punti in main.cpp
-          if os.environ['WEB'] == 'true':
+          if WEB:
               import shutil
               for f in ('G3Web.h', 'G3Web.cpp'):
                   shutil.copy('own/' + f, d + f)
@@ -173,7 +190,7 @@ jobs:
               open(m, 'w').write(s)
 
           # G3 (alimentato dalla rete): risparmio energetico sempre disattivato
-          if BOARD != 'Heltec V3':
+          if BOARD != 'Heltec V3' and not ROOM:
               m = 'examples/simple_repeater/main.cpp'
               s = open(m).read()
               ps = 'if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {'
@@ -186,5 +203,5 @@ jobs:
       - run: pio run -e ${{ env.PIOENV }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.board == 'Heltec V3' && 'v3-repeater' || 'g3-repeater' }}
+          name: ${{ inputs.board == 'Heltec V3' && 'v3-repeater' || (inputs.board == 'ThinkNode G3 Room Server' && 'g3-room-server' || 'g3-repeater') }}
           path: .pio/build/${{ env.PIOENV }}/*.bin
