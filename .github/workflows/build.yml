@@ -21,6 +21,14 @@ on:
         description: Solo Room Server - password della stanza (solo lettere/numeri, vuoto = hello)
         required: false
         default: ''
+      messages_port:
+        description: Solo Room Server con interfaccia web - porta della pagina messaggi (1-65535, non 80)
+        required: false
+        default: '8080'
+      messages_password:
+        description: Solo Room Server con interfaccia web - password della pagina messaggi (4-32 lettere/numeri, diversa dalla admin)
+        required: false
+        default: ''
       link_led_level:
         description: Solo G3 - livello che ACCENDE il LED LINK (sul G3 e' LOW)
         type: choice
@@ -59,6 +67,8 @@ jobs:
           LEVEL: ${{ inputs.link_led_level }}
           WEB: ${{ inputs.web_ui }}
           ROOMPW: ${{ inputs.room_password }}
+          MSGPORT: ${{ inputs.messages_port }}
+          MSGPW: ${{ inputs.messages_password }}
         run: |
           python3 - <<'EOF'
           import os, re
@@ -68,7 +78,13 @@ jobs:
           ROOM = BOARD == 'ThinkNode G3 Room Server'
           ROOMPW = os.environ['ROOMPW'].strip() or 'hello'
           assert re.fullmatch(r'[A-Za-z0-9]+', ROOMPW), "La password della stanza deve contenere solo lettere e numeri"
-          WEB = os.environ['WEB'] == 'true' and not ROOM    # il Room Server e' il firmware semplice, senza pagina web
+          WEB = os.environ['WEB'] == 'true'
+          if ROOM and WEB:
+              MSGPORT = os.environ['MSGPORT'].strip() or '8080'
+              MSGPW = os.environ['MSGPW'].strip()
+              assert re.fullmatch(r'[0-9]{1,5}', MSGPORT) and 1 <= int(MSGPORT) <= 65535 and MSGPORT != '80', "Porta messaggi non valida (1-65535, diversa da 80)"
+              assert re.fullmatch(r'[A-Za-z0-9]{4,32}', MSGPW), "Con il Room Server e l'interfaccia web serve la password dei messaggi (4-32 lettere/numeri)"
+              assert MSGPW != PW and MSGPW != ROOMPW, "La password dei messaggi deve essere diversa da quella admin e da quella della stanza"
           if BOARD == 'Heltec V3':
               d = 'variants/heltec_v3/'
               pioenv = 'Heltec_v3_repeater'
@@ -91,6 +107,8 @@ jobs:
           s = s.replace("'\"password\"'", "'\"" + PW + "\"'")
           assert "'\"" + old_name + "\"'" in s, "nome predefinito non trovato"
           s = s.replace("'\"" + old_name + "\"'", "'\"" + NAME + "\"'")
+          if ROOM and WEB:
+              s = s.replace("  -D LORA_CR=8\n", "  -D LORA_CR=8\n  -D G3WEB_ROOM=1\n  -D G3WEB_MSG_PORT=" + MSGPORT + "\n  -D G3WEB_MSG_PW='\"" + MSGPW + "\"'\n")
           if ROOM:
               assert "ROOM_PASSWORD='\"hello\"'" in s, "password stanza predefinita non trovata"
               s = s.replace("ROOM_PASSWORD='\"hello\"'", "ROOM_PASSWORD='\"" + ROOMPW + "\"'")
@@ -166,28 +184,52 @@ jobs:
               import shutil
               for f in ('G3Web.h', 'G3Web.cpp'):
                   shutil.copy('own/' + f, d + f)
-              m = 'examples/simple_repeater/main.cpp'
+              m = 'examples/simple_room_server/main.cpp' if ROOM else 'examples/simple_repeater/main.cpp'
               s = open(m).read()
               a1 = '#include "MyMesh.h"\n'
               assert s.count(a1) == 1, "include MyMesh.h non trovato"
-              s = s.replace(a1, a1 + '#include "G3Web.h"\nextern MyMesh the_mesh;\nstatic const char* g3web_pw() { return the_mesh.getNodePrefs()->password; }\nstatic void g3web_exec(uint32_t ts, char* cmd, char* reply) { the_mesh.handleCommand(ts, cmd, reply); }\n')
+              ins = '#include "G3Web.h"\nextern MyMesh the_mesh;\nstatic const char* g3web_pw() { return the_mesh.getNodePrefs()->password; }\nstatic void g3web_exec(uint32_t ts, char* cmd, char* reply) { the_mesh.handleCommand(ts, cmd, reply); }\n'
+              if ROOM:
+                  ins += '''static int g3msg_get(int i, uint32_t* ts, uint8_t* a, char* t, size_t n) {
+            const PostInfo* p = the_mesh.g3PostAt(i);
+            if (!p || p->post_timestamp == 0) return 0;
+            *ts = p->post_timestamp;
+            memcpy(a, p->author.pub_key, 4);
+            strncpy(t, p->text, n - 1); t[n - 1] = 0;
+            return 1;
+          }
+          static bool g3msg_post(const char* t) { the_mesh.addSystemPost(t); return true; }
+          '''
+              s = s.replace(a1, a1 + ins)
               a2 = '  the_mesh.begin(fs);\n'
               assert s.count(a2) == 1, "the_mesh.begin non trovato"
-              s = s.replace(a2, a2 + '  g3web_start(g3web_pw, g3web_exec);\n  board.setInhibitSleep(true);  // con il Wi-Fi attivo il nodo non va in sleep\n')
+              add = '  g3web_start(g3web_pw, g3web_exec);\n'
+              if ROOM:
+                  add += '  g3web_msgs_start(G3WEB_MSG_PORT, G3WEB_MSG_PW, g3msg_get, g3msg_post, MAX_UNSYNCED_POSTS, the_mesh.self_id.pub_key);\n'
+              s = s.replace(a2, a2 + add + '  board.setInhibitSleep(true);  // con il Wi-Fi attivo il nodo non va in sleep\n')
               a3 = '  the_mesh.loop();\n'
               assert s.count(a3) == 1, "the_mesh.loop non trovato"
               s = s.replace(a3, '  g3web_poll();\n' + a3)
               open(m, 'w').write(s)
-              # nomi dei vicini: ad ogni annuncio ripetitore ricevuto il nome viene passato alla pagina web
-              m = 'examples/simple_repeater/MyMesh.cpp'
-              s = open(m).read()
-              b1 = '#include "MyMesh.h"\n'
-              assert s.count(b1) == 1, "include MyMesh.h (MyMesh.cpp) non trovato"
-              s = s.replace(b1, b1 + '#include "G3Web.h"\n')
-              b2 = 'putNeighbour(id, timestamp, packet->getSNR());\n'
-              assert s.count(b2) == 1, "putNeighbour non trovato"
-              s = s.replace(b2, b2 + '      g3web_note_name(id.pub_key, parser.getName());\n')
-              open(m, 'w').write(s)
+              if ROOM:
+                  # accesso in sola lettura alla coda dei messaggi della stanza
+                  m = 'examples/simple_room_server/MyMesh.h'
+                  s = open(m).read()
+                  c1 = '  void addSystemPost(const char* postData);\n'
+                  assert s.count(c1) == 1, "addSystemPost non trovato in MyMesh.h"
+                  s = s.replace(c1, c1 + '  const PostInfo* g3PostAt(int i) const { return (i >= 0 && i < MAX_UNSYNCED_POSTS) ? &posts[i] : nullptr; }\n')
+                  open(m, 'w').write(s)
+              else:
+                  # nomi dei vicini: ad ogni annuncio ripetitore ricevuto il nome viene passato alla pagina web
+                  m = 'examples/simple_repeater/MyMesh.cpp'
+                  s = open(m).read()
+                  b1 = '#include "MyMesh.h"\n'
+                  assert s.count(b1) == 1, "include MyMesh.h (MyMesh.cpp) non trovato"
+                  s = s.replace(b1, b1 + '#include "G3Web.h"\n')
+                  b2 = 'putNeighbour(id, timestamp, packet->getSNR());\n'
+                  assert s.count(b2) == 1, "putNeighbour non trovato"
+                  s = s.replace(b2, b2 + '      g3web_note_name(id.pub_key, parser.getName());\n')
+                  open(m, 'w').write(s)
 
           # G3 (alimentato dalla rete): risparmio energetico sempre disattivato
           if BOARD != 'Heltec V3' and not ROOM:
