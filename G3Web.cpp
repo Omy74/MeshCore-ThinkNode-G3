@@ -281,6 +281,9 @@ void ethStart() {
 #endif
 
 Preferences g3prefs;
+#ifdef G3WEB_ROOM
+uint16_t msgPort = 0;
+#endif
 
 // Nomi dei nodi vicini: si imparano dagli annunci ricevuti (si perdono al riavvio).
 struct NameEnt { uint8_t id[4]; char name[32]; };
@@ -332,7 +335,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0f141b;padding:8px;bor
 <label>Qualità del segnale, SNR (dB)</label><div id="ch2"></div>
 <label>Traffico (pacchetti al minuto)</label><div id="ch3"></div>
 <small>I grafici si costruiscono mentre la pagina è aperta (un campione ogni 10 secondi, ultima ora) e ripartono da zero se la ricarichi. Tocca o passa sopra un grafico per leggere i valori.</small></section>
-<section><h2>Vicini</h2><table id="nbt" class="nb"></table><p id="nbn" style="margin:6px 0 0;font-size:12px;color:#9fb3c8"></p></section>
+<section id="sec_nb"><h2>Vicini</h2><table id="nbt" class="nb"></table><p id="nbn" style="margin:6px 0 0;font-size:12px;color:#9fb3c8"></p></section>
 <section><h2>Configurazione</h2>
 <div class="r"><input id="f_name" placeholder="Nome nodo"><button onclick="sv('set name ','f_name')">Salva nome</button></div>
 <label>Radio</label>
@@ -347,15 +350,19 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0f141b;padding:8px;bor
 <div class="r"><select id="f_hm"></select></div>
 <div class="r"><button onclick="rad()">Salva radio</button></div>
 <small>Tutti i nodi della stessa rete devono usare gli stessi valori. Dopo il salvataggio serve un riavvio.</small>
-<label>Modalità ripetitore</label>
+<div id="sec_rep"><label>Modalità ripetitore</label>
 <div class="r"><button class="s" id="b_rep" onclick="rep()">Disattiva ripetizione</button></div>
-<small>Spento, il nodo non ripete i messaggi degli altri ma funziona e si configura come sempre.</small>
+<small>Spento, il nodo non ripete i messaggi degli altri ma funziona e si configura come sempre.</small></div>
 <label>Potenza TX (dBm)</label>
 <div class="r"><input id="f_tx" type="number" min="1" max="22" placeholder="Potenza TX (dBm)"><button onclick="sv('set tx ','f_tx')">Salva TX</button></div>
 <label>Posizione</label>
 <div class="r"><input id="f_lat" placeholder="Latitudine"><input id="f_lon" placeholder="Longitudine"><button onclick="pos()">Salva posizione</button></div>
 <div class="r"><input id="f_pw" type="password" placeholder="Nuova password admin"><button onclick="pw()">Cambia password</button></div>
 <div class="r"><button class="s" onclick="run('advert')">Invia advert</button><button class="s" onclick="st()">Sincronizza ora</button><button class="s" onclick="rb()">Riavvia</button></div>
+</section>
+<section id="sec_msg" style="display:none"><h2>Messaggi web</h2>
+<p id="msginfo" style="margin:0 0 8px;font-size:13px;color:#9fb3c8"></p>
+<div class="r"><input id="f_mpw" type="password" placeholder="Nuova password messaggi"><button onclick="mpw()">Cambia password</button></div>
 </section>
 <section><h2>Wi-Fi</h2>
 <p id="rst" style="margin:0 0 8px;font-size:13px;color:#9fb3c8"></p>
@@ -388,6 +395,7 @@ function go(){const v=$('f_cmd').value.trim();if(v)run(v)}
 async function wf(){const s=$('f_ssid').value.trim(),p=$('f_wpw').value;if(!s)return msg('SSID vuoto',1);if(p&&p.length<8)return msg('La password Wi-Fi deve avere almeno 8 caratteri',1);if(!confirm('Salvare il Wi-Fi e riavviare?'))return;try{const r=await post('/api/wifi','ssid='+encodeURIComponent(s)+'&pwd='+encodeURIComponent(p));if(r!==null)msg(r)}catch(e){msg('Riavvio in corso')}}
 let WM=1,REP=true,ETHOK=false;
 async function rep(){await run('set repeat '+(REP?'off':'on'));refresh()}
+async function mpw(){const v=$('f_mpw').value;if(v.length<4||v.length>32||!/^[A-Za-z0-9]+$/.test(v))return msg('Da 4 a 32 caratteri, solo lettere e numeri',1);const r=await post('/api/msgpw','pw='+encodeURIComponent(v));if(r!==null){msg(r,r.indexOf('Errore')==0);$('f_mpw').value=''}}
 async function wm(){const v=+$('f_wm').value;if(v===0&&!ETHOK&&!confirm('Il cavo di rete non risulta collegato con un indirizzo IP: spegnendo il Wi-Fi non potrai più aprire questa pagina. Per riattivarlo tieni premuto il pulsante di reset per 5 secondi. Continuare?')){$('f_wm').value=WM;return}if(v===0&&ETHOK&&!confirm('Spegnere il Wi-Fi? La pagina resterà raggiungibile dal cavo di rete.')){$('f_wm').value=WM;return}try{const r=await post('/api/wifimode','m='+v);if(r!==null){msg(r);WM=v}}catch(e){msg('Collegamento interrotto: il Wi-Fi potrebbe essersi spento',1)}}
 function ethTxt(e){if(e.vid!==0x1c00)return 'chip non rilevato';if(!e.ready)return 'errore di avvio';
 if(!e.link)return 'cavo scollegato';return e.spd+' Mbps '+(e.fdx?'full':'half')+' duplex - '+(e.ip&&e.ip!=='0.0.0.0'?e.ip+' (gateway '+e.gw+')':'attesa indirizzo DHCP...')+(e.err?' - errori '+e.err:'')}
@@ -438,11 +446,11 @@ hpush('t',now);hpush('noise',Rr.noise_floor==null?null:Rr.noise_floor);hpush('rs
 function charts(){chart('ch1',[{n:'Rumore di fondo',k:'noise',c:'#4da3ff'},{n:'Ultimo RSSI',k:'rssi',c:'#f6ad55',dash:1}],{u:' dBm',dec:0});chart('ch2',[{n:'SNR',k:'snr',c:'#68d391'}],{u:' dB',dec:1});chart('ch3',[{n:'Ricevuti',k:'rx',c:'#4da3ff'},{n:'Inviati',k:'tx',c:'#f6ad55',dash:1}],{u:'/min',dec:1,zero:1})}
 let first=true;
 async function refresh(){try{const r=await fetch('/api/status');if(r.status==401){location.reload();return}const s=await r.json(),w=s.wifi;
-const rows=[['Nome',s.name],['Versione',s.ver],['Orologio (UTC)',s.clock],['Radio',s.radio],['Potenza TX',s.tx],['Ripetizione',s.rep==='off'?'disattivata':'attiva'],['Hash percorso',isNaN(+s.hm)||s.hm===''?'?':(+s.hm+1)+' byte'],['Posizione',s.lat+', '+s.lon],['Wi-Fi',s.wen===false?(s.wm===2?'spento automaticamente (cavo di rete attivo)':'disattivato'):w.ssid?(w.ssid+' - '+w.ip+' - '+w.rssi+' dBm'):(w.ap?'modalità setup (rete '+s.apname+')':'non connesso')],['Memoria libera',Math.round(s.heap/1024)+' kB'],['Attivo da',fmt(s.up)]];
+const rows=[['Nome',s.name],['Versione',s.ver],['Orologio (UTC)',s.clock],['Radio',s.radio],['Potenza TX',s.tx],...(s.room?[]:[['Ripetizione',s.rep==='off'?'disattivata':'attiva']]),['Hash percorso',isNaN(+s.hm)||s.hm===''?'?':(+s.hm+1)+' byte'],['Posizione',s.lat+', '+s.lon],['Wi-Fi',s.wen===false?(s.wm===2?'spento automaticamente (cavo di rete attivo)':'disattivato'):w.ssid?(w.ssid+' - '+w.ip+' - '+w.rssi+' dBm'):(w.ap?'modalità setup (rete '+s.apname+')':'non connesso')],['Memoria libera',Math.round(s.heap/1024)+' kB'],['Attivo da',fmt(s.up)]];
 if(s.eth)rows.push(['Ethernet',ethTxt(s.eth)]);
 const t=$('t');t.textContent='';rows.forEach(a=>{const tr=document.createElement('tr');a.forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.appendChild(td)});t.appendChild(tr)});
 $('core').textContent=s.core;$('rs').textContent=s.rs;$('pk').textContent=s.pk;nbs(s.nb,s.names);
-REP=s.rep!=='off';$('b_rep').textContent=REP?'Disattiva ripetizione':'Attiva ripetizione';WM=s.wm;ETHOK=!!(s.eth&&s.eth.link&&s.eth.ip&&s.eth.ip!=='0.0.0.0');if(document.activeElement!==$('f_wm'))$('f_wm').value=s.wm;if(!s.eth){const o=$('o_auto');if(o)o.remove()}$('hd').textContent=s.name+' \u00b7 MeshCore Repeater';document.title=s.name;$('rst').textContent='Se cambi rete o sbagli, tieni premuto il pulsante '+s.btn+' per 5 secondi: il nodo cancella il Wi-Fi e crea la rete "'+s.apname+'" (pagina su 192.168.4.1). Se la rete salvata non risponde per 45 secondi, la crea da solo.';
+if(s.room){$('sec_nb').style.display='none';$('sec_rep').style.display='none';$('sec_msg').style.display='';$('msginfo').textContent='Pagina dei messaggi sulla porta '+s.msgport+' (utente: stanza). Ha una password propria, diversa da quella admin.'}REP=s.rep!=='off';$('b_rep').textContent=REP?'Disattiva ripetizione':'Attiva ripetizione';WM=s.wm;ETHOK=!!(s.eth&&s.eth.link&&s.eth.ip&&s.eth.ip!=='0.0.0.0');if(document.activeElement!==$('f_wm'))$('f_wm').value=s.wm;if(!s.eth){const o=$('o_auto');if(o)o.remove()}$('hd').textContent=s.name+' \u00b7 MeshCore '+(s.room?'Room Server':'Repeater');document.title=s.name;$('rst').textContent='Se cambi rete o sbagli, tieni premuto il pulsante '+s.btn+' per 5 secondi: il nodo cancella il Wi-Fi e crea la rete "'+s.apname+'" (pagina su 192.168.4.1). Se la rete salvata non risponde per 45 secondi, la crea da solo.';
 const C=jp(s.core),Rr=jp(s.rs),P=jp(s.pk);cards(C,Rr,P,s.up);sample(Rr,P);charts();
 if(first){first=false;$('f_name').value=s.name;{const q=s.radio.split(',');if(q.length==4)setRadio(+q[0],+q[1],+q[2],+q[3]);if(s.hm!==''&&!isNaN(+s.hm))$('f_hm').value=+s.hm}$('f_tx').value=s.tx;$('f_lat').value=s.lat;$('f_lon').value=s.lon;$('f_ssid').value=w.cfg||''}
 }catch(e){}}
@@ -554,6 +562,9 @@ void handleStatus() {
   field(o, "tx", "get tx", 1);
   field(o, "hm", "get path.hash.mode", 1);
   field(o, "rep", "get repeat", 1);
+#ifdef G3WEB_ROOM
+  o += "\"room\":true,\"msgport\":"; o += (uint32_t)msgPort; o += ',';
+#endif
   o += wifi_on ? "\"wen\":true," : "\"wen\":false,";
   o += "\"wm\":"; o += (uint32_t)wifi_mode; o += ',';
 #ifdef G3WEB_ETH_PROBE
@@ -710,6 +721,136 @@ void handleNotFound() {
   web.send(404, "text/plain", "Non trovato");
 }
 
+#ifdef G3WEB_ROOM
+// ---- Pagina messaggi della stanza (porta dedicata, password propria) -------
+WebServer* msgweb = nullptr;
+G3MsgGetFn msgGet = nullptr;
+G3MsgPostFn msgPost = nullptr;
+int msgSlots = 0;
+uint8_t msgSelf[4] = {0, 0, 0, 0};
+char msgPw[33] = "";
+uint8_t msgFails = 0;
+uint32_t msgLockUntil = 0;
+uint32_t msgLastSend = 0;
+
+const char MPAGE[] PROGMEM = R"HTML(<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Stanza</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0f141b;color:#e6edf3;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:#1a2230;padding:12px 16px;font-weight:600;border-bottom:1px solid #2a3547}
+#l{flex:1;overflow-y:auto;padding:12px 16px}
+.p{margin:0 0 10px;max-width:640px}.p .h{font-size:12px;color:#8fa3b8;margin-bottom:2px}.p .t{white-space:pre-wrap;word-break:break-word;background:#1a2230;border-radius:10px;padding:8px 12px;display:inline-block}
+.p.me .t{background:#245a8a}
+form{display:flex;gap:8px;padding:10px 16px;border-top:1px solid #2a3547;background:#141a24;flex-wrap:wrap}
+input,textarea{background:#0f141b;color:#e6edf3;border:1px solid #2a3547;border-radius:8px;padding:8px;font:inherit}
+#n{width:140px}#x{flex:1;min-width:160px;height:42px;resize:none}
+button{background:#2f6fb0;color:#fff;border:0;border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.5}
+#s{width:100%;font-size:12px;color:#8fa3b8;min-height:15px}
+</style></head><body>
+<header id="hd">Stanza</header><div id="l"></div>
+<form id="f"><div id="s"></div><input id="n" maxlength="30" placeholder="Il tuo nome"><textarea id="x" placeholder="Scrivi un messaggio" maxlength="140"></textarea><button id="b">Invia</button></form>
+<script>
+const $=i=>document.getElementById(i);let last='';
+function when(t){if(t<1600000000)return 'orario non sincronizzato';const d=new Date(t*1000),n=new Date();const h=d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===n.toDateString()?h:d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})+' '+h}
+async function load(){try{const r=await fetch('/api/posts');if(r.status==401){location.reload();return}const j=await r.json();$('hd').textContent=(j.name||'Stanza');document.title=j.name||'Stanza';
+const k=JSON.stringify(j.posts);if(k===last)return;last=k;const l=$('l'),bottom=l.scrollTop+l.clientHeight>=l.scrollHeight-40;l.textContent='';
+if(!j.posts.length){const e=document.createElement('div');e.className='h';e.style.color='#8fa3b8';e.textContent='Nessun messaggio in memoria.';l.appendChild(e)}
+j.posts.forEach(p=>{const d=document.createElement('div');d.className='p'+(p.a===j.me?' me':'');const h=document.createElement('div');h.className='h';h.textContent=(p.a===j.me?'Stanza':p.a)+' · '+when(p.t);const t=document.createElement('div');t.className='t';t.textContent=p.x;d.appendChild(h);d.appendChild(t);l.appendChild(d)});
+if(bottom||first)l.scrollTop=l.scrollHeight;first=false}catch(e){$('s').textContent='Collegamento perso...'}}
+let first=true;
+try{$('n').value=localStorage.getItem('g3name')||''}catch(e){}
+$('f').onsubmit=async e=>{e.preventDefault();const n=$('n').value.trim(),x=$('x').value.trim();if(!x)return;try{localStorage.setItem('g3name',n)}catch(e){}
+const t=n?n+': '+x:x;if(new TextEncoder().encode(t).length>151){$('s').textContent='Messaggio troppo lungo';return}
+$('b').disabled=true;try{const r=await fetch('/api/send',{method:'POST',headers:{'X-G3':'1','Content-Type':'application/x-www-form-urlencoded'},body:'t='+encodeURIComponent(t)});
+if(r.status==401){location.reload();return}const j=r.ok?await r.json():null;$('s').textContent=r.ok?(j.reply||''):'Errore '+r.status+' '+(await r.text());if(r.ok){$('x').value='';last='';load()}}catch(e){$('s').textContent='Invio non riuscito'}$('b').disabled=false};
+$('x').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}};
+load();setInterval(load,5000);
+</script></body></html>)HTML";
+
+bool msgAuthed() {
+  if (millis() < msgLockUntil) {
+    msgweb->send(429, "text/plain", "Troppi tentativi, riprova tra un minuto");
+    return false;
+  }
+  if (!msgPw[0]) { msgweb->send(403, "text/plain", "Password messaggi non impostata"); return false; }
+  if (msgweb->authenticate("stanza", msgPw)) { msgFails = 0; return true; }
+  if (msgweb->hasHeader("Authorization")) {
+    if (++msgFails >= 5) { msgFails = 0; msgLockUntil = millis() + 60000; }
+  }
+  msgweb->requestAuthentication(BASIC_AUTH, "Stanza");
+  return false;
+}
+
+void msgRoot() {
+  if (!msgAuthed()) return;
+  msgweb->send_P(200, "text/html; charset=utf-8", MPAGE);
+}
+
+void msgPosts() {
+  if (!msgAuthed()) return;
+  struct Ent { uint32_t t; uint8_t a[4]; char x[160]; };
+  static Ent list[64];
+  int n = 0;
+  for (int i = 0; i < msgSlots && n < 64; i++) {
+    Ent& e = list[n];
+    if (msgGet(i, &e.t, e.a, e.x, sizeof(e.x))) n++;
+  }
+  for (int i = 1; i < n; i++) {             // ordine cronologico
+    Ent tmp = list[i];
+    int j = i - 1;
+    while (j >= 0 && list[j].t > tmp.t) { list[j + 1] = list[j]; j--; }
+    list[j + 1] = tmp;
+  }
+  String o;
+  o.reserve(300 + n * 200);
+  char hx[9];
+  o += "{\"name\":";
+  char nm[64] = "";
+  if (execCmd) { char c[] = "get name"; char r[64] = ""; execCmd(1, c, r); const char* v = r[0] == '>' ? r + 1 : r; while (*v == ' ') v++; strncpy(nm, v, sizeof(nm) - 1); }
+  jesc(o, nm);
+  for (int j = 0; j < 4; j++) snprintf(hx + j * 2, 3, "%02X", msgSelf[j]);
+  o += ",\"me\":"; jesc(o, hx);
+  o += ",\"posts\":[";
+  for (int i = 0; i < n; i++) {
+    for (int j = 0; j < 4; j++) snprintf(hx + j * 2, 3, "%02X", list[i].a[j]);
+    if (i) o += ',';
+    o += "{\"t\":"; o += list[i].t; o += ",\"a\":"; jesc(o, hx); o += ",\"x\":"; jesc(o, list[i].x); o += '}';
+  }
+  o += "]}";
+  msgweb->sendHeader("Cache-Control", "no-store");
+  msgweb->send(200, "application/json", o);
+}
+
+void msgSend() {
+  if (!msgAuthed()) return;
+  if (msgweb->header("X-G3") != "1") { msgweb->send(403, "text/plain", "Richiesta non valida"); return; }
+  String t = msgweb->arg("t");
+  t.trim();
+  if (t.length() == 0 || t.length() > 151) { msgweb->send(400, "text/plain", "Lunghezza non valida (max 151 byte)"); return; }
+  for (size_t i = 0; i < t.length(); i++) if ((uint8_t)t[i] < 0x20) { msgweb->send(400, "text/plain", "Caratteri non ammessi"); return; }
+  if (millis() - msgLastSend < 1500 && msgLastSend) { msgweb->send(429, "text/plain", "Troppo veloce, riprova"); return; }
+  msgLastSend = millis();
+  if (!msgPost || !msgPost(t.c_str())) { msgweb->send(500, "text/plain", "Invio non riuscito"); return; }
+  msgweb->send(200, "application/json", "{\"reply\":\"Inviato\"}");
+}
+
+void msgNotFound() { msgweb->send(404, "text/plain", "Non trovato"); }
+
+// Cambio della password dei messaggi: solo dalla pagina di gestione (porta 80).
+void handleMsgPw() {
+  if (!authed() || !csrfOk()) return;
+  String v = web.arg("pw");
+  if (v.length() < 4 || v.length() > 32) { web.send(400, "text/plain", "La password deve avere da 4 a 32 caratteri"); return; }
+  for (size_t i = 0; i < v.length(); i++) if (!isalnum((unsigned char)v[i])) { web.send(400, "text/plain", "Solo lettere e numeri"); return; }
+  strncpy(msgPw, v.c_str(), sizeof(msgPw) - 1);
+  g3prefs.begin("g3web", false);
+  g3prefs.putString("mpw", msgPw);
+  g3prefs.end();
+  msgFails = 0; msgLockUntil = 0;
+  sendReply("Password dei messaggi cambiata");
+}
+#endif
+
 }  // namespace
 
 // ---- API pubblica ---------------------------------------------------------
@@ -768,17 +909,44 @@ void g3web_start(G3WebPasswordFn password, G3WebExecFn exec) {
   web.on("/api/cmd", HTTP_POST, handleCmd);
   web.on("/api/wifi", HTTP_POST, handleWifi);
   web.on("/api/wifimode", HTTP_POST, handleWifiMode);
+#ifdef G3WEB_ROOM
+  web.on("/api/msgpw", HTTP_POST, handleMsgPw);
+#endif
   web.onNotFound(handleNotFound);
-  static const char* keys[] = {"X-G3"};
-  web.collectHeaders(keys, 1);
+  static const char* keys[] = {"X-G3", "Authorization"};
+  web.collectHeaders(keys, 2);
   web.begin();
 #ifdef G3WEB_ETH_PROBE
   ethStart();
 #endif
 }
 
+#ifdef G3WEB_ROOM
+void g3web_msgs_start(uint16_t port, const char* default_pw, G3MsgGetFn get, G3MsgPostFn post, int slots, const uint8_t* self_pub) {
+  if (!port || port == 80 || !get || !post) return;
+  msgGet = get; msgPost = post; msgSlots = slots; msgPort = port;
+  if (self_pub) memcpy(msgSelf, self_pub, 4);
+  g3prefs.begin("g3web", false);
+  String p = g3prefs.getString("mpw", "");
+  g3prefs.end();
+  if (p.length() == 0 && default_pw) p = default_pw;
+  strncpy(msgPw, p.c_str(), sizeof(msgPw) - 1);
+  msgweb = new WebServer(port);
+  msgweb->on("/", HTTP_GET, msgRoot);
+  msgweb->on("/api/posts", HTTP_GET, msgPosts);
+  msgweb->on("/api/send", HTTP_POST, msgSend);
+  msgweb->onNotFound(msgNotFound);
+  static const char* mkeys[] = {"X-G3", "Authorization"};
+  msgweb->collectHeaders(mkeys, 2);
+  msgweb->begin();
+}
+#endif
+
 void g3web_poll() {
   web.handleClient();
+#ifdef G3WEB_ROOM
+  if (msgweb) msgweb->handleClient();
+#endif
   uint32_t now = millis();
 #ifdef PIN_USER_BTN
   // Pressione lunga del pulsante Reload = reset del Wi-Fi. Si arma solo dopo aver visto
