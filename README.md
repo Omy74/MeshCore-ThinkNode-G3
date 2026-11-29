@@ -1,7 +1,7 @@
 # MeshCore repeater per Elecrow ThinkNode G3 / MeshCore repeater for Elecrow ThinkNode G3
 
-Firmware **repeater MeshCore** per l'Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), con firmware già pronto e workflow per compilarlo online.
-**MeshCore repeater** firmware for the Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), with a ready-made build and a workflow to compile it online.
+Firmware **repeater MeshCore** per l'Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), con un workflow per compilarlo online.
+**MeshCore repeater** firmware for the Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), with a workflow to compile it online.
 
 La variante hardware G3 non è ancora nel ramo principale di MeshCore: viene presa dalla pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Testata su un G3 reale: si avvia, il nodo è visibile e raggiungibile dagli altri dispositivi, LED e interfaccia web funzionano. Ethernet (DHCP, 100 Mbps), modo Wi-Fi automatico, room server e pagina messaggi funzionano. **Non testata:** la portata radio.
 The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Tested on a real G3: it boots, the node is visible and reachable from other devices, LEDs and web interface work. Ethernet (DHCP, 100 Mbps), automatic Wi-Fi mode, room server and messages page work. **Not tested:** radio range.
@@ -17,16 +17,12 @@ The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull
 
 ## Attenzione: password / Warning: password
 
-Il firmware già pronto usa una **password admin generica: `admin`**. Chiunque la conosce, quindi **cambiala al primo accesso** (comando `password NuovaPassword`, controlla con `help`).
-The ready-made firmware uses a **generic admin password: `admin`**. Anyone can read it, so **change it on first login** (`password NewPassword` command, check with `help`).
+Scegli una **password admin tua** in fase di compilazione e **cambiala** se necessario (comando `password NuovaPassword`, controlla con `help`).
+Choose **your own admin password** at build time and **change it** if needed (`password NewPassword` command, check with `help`).
 
-## Opzione 1: firmware già pronto / Option 1: ready-made firmware
+## Compila il tuo firmware / Build your own firmware
 
-1. Scarica / Download: [g3-repeater.zip](https://github.com/Omy74/MeshCore-ThinkNode-G3/raw/main/g3-repeater.zip)
-2. Estrai / Extract: `bootloader.bin`, `partitions.bin`, `firmware.bin`
-3. Fai il flash (vedi sotto) / Flash it (see below)
-
-## Opzione 2: compila da solo / Option 2: build it yourself
+Non vengono distribuiti binari: il firmware si compila online dal proprio fork. / No binaries are distributed: you build the firmware online from your own fork.
 
 1. Fai un **Fork** di questo repository (devi avere nella radice anche `G3Web.h` e `G3Web.cpp`). / **Fork** this repository (`G3Web.h` and `G3Web.cpp` must stay in the repository root).
 2. **Actions → Build repeater → Run workflow**.
