@@ -15,6 +15,8 @@
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <string.h>
+#include <time.h>
+#include "esp_sntp.h"
 #include <stdlib.h>
 #include "G3Web.h"
 
@@ -281,6 +283,12 @@ void ethStart() {
 #endif
 
 Preferences g3prefs;
+
+// Orologio via NTP (modificabile dalla pagina)
+bool ntp_en = true;
+char ntp_srv[64] = "pool.ntp.org";
+uint8_t ntp_state = 0;             // 0 da avviare, 1 in attesa, 2 sincronizzato
+uint32_t ntp_at = 0;
 #ifdef G3WEB_ROOM
 uint16_t msgPort = 0;
 #endif
@@ -364,6 +372,11 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0f141b;padding:8px;bor
 <p id="msginfo" style="margin:0 0 8px;font-size:13px;color:#9fb3c8"></p>
 <div class="r"><input id="f_mpw" type="password" placeholder="Nuova password messaggi"><button onclick="mpw()">Cambia password</button></div>
 </section>
+<section><h2>Orologio (NTP)</h2>
+<p id="ntpinfo" style="margin:0 0 8px;font-size:13px;color:#9fb3c8"></p>
+<div class="r"><select id="f_ne"><option value="1">Aggiornamento automatico attivo</option><option value="0">Aggiornamento automatico spento</option></select></div>
+<div class="r"><input id="f_ns" placeholder="Server NTP (nome o indirizzo IP)"><button onclick="ntps()">Salva</button></div>
+</section>
 <section><h2>Wi-Fi</h2>
 <p id="rst" style="margin:0 0 8px;font-size:13px;color:#9fb3c8"></p>
 <div class="r"><select id="f_wm" onchange="wm()"><option value="1">Wi-Fi sempre acceso</option><option value="0">Wi-Fi sempre spento</option><option value="2" id="o_auto">Automatico: spento se c'è il cavo di rete</option></select></div>
@@ -396,6 +409,7 @@ async function wf(){const s=$('f_ssid').value.trim(),p=$('f_wpw').value;if(!s)re
 let WM=1,REP=true,ETHOK=false;
 async function rep(){await run('set repeat '+(REP?'off':'on'));refresh()}
 async function mpw(){const v=$('f_mpw').value;if(v.length<4||v.length>32||!/^[A-Za-z0-9]+$/.test(v))return msg('Da 4 a 32 caratteri, solo lettere e numeri',1);const r=await post('/api/msgpw','pw='+encodeURIComponent(v));if(r!==null){msg(r,r.indexOf('Errore')==0);$('f_mpw').value=''}}
+async function ntps(){const v=$('f_ns').value.trim();if(!v||v.length>63||!/^[A-Za-z0-9.-]+$/.test(v))return msg('Indirizzo non valido: solo lettere, numeri, punto e trattino',1);const r=await post('/api/ntp','en='+$('f_ne').value+'&srv='+encodeURIComponent(v));if(r!==null)msg(r,r.indexOf('Errore')==0)}
 async function wm(){const v=+$('f_wm').value;if(v===0&&!ETHOK&&!confirm('Il cavo di rete non risulta collegato con un indirizzo IP: spegnendo il Wi-Fi non potrai più aprire questa pagina. Per riattivarlo tieni premuto il pulsante di reset per 5 secondi. Continuare?')){$('f_wm').value=WM;return}if(v===0&&ETHOK&&!confirm('Spegnere il Wi-Fi? La pagina resterà raggiungibile dal cavo di rete.')){$('f_wm').value=WM;return}try{const r=await post('/api/wifimode','m='+v);if(r!==null){msg(r);WM=v}}catch(e){msg('Collegamento interrotto: il Wi-Fi potrebbe essersi spento',1)}}
 function ethTxt(e){if(e.vid!==0x1c00)return 'chip non rilevato';if(!e.ready)return 'errore di avvio';
 if(!e.link)return 'cavo scollegato';return e.spd+' Mbps '+(e.fdx?'full':'half')+' duplex - '+(e.ip&&e.ip!=='0.0.0.0'?e.ip+' (gateway '+e.gw+')':'attesa indirizzo DHCP...')+(e.err?' - errori '+e.err:'')}
@@ -450,7 +464,7 @@ const rows=[['Nome',s.name],['Versione',s.ver],['Orologio (UTC)',s.clock],['Radi
 if(s.eth)rows.push(['Ethernet',ethTxt(s.eth)]);
 const t=$('t');t.textContent='';rows.forEach(a=>{const tr=document.createElement('tr');a.forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.appendChild(td)});t.appendChild(tr)});
 $('core').textContent=s.core;$('rs').textContent=s.rs;$('pk').textContent=s.pk;nbs(s.nb,s.names);
-if(s.room){$('sec_nb').style.display='none';$('sec_rep').style.display='none';$('sec_msg').style.display='';$('msginfo').textContent='Pagina dei messaggi sulla porta '+s.msgport+' (utente: stanza). Ha una password propria, diversa da quella admin.'}REP=s.rep!=='off';$('b_rep').textContent=REP?'Disattiva ripetizione':'Attiva ripetizione';WM=s.wm;ETHOK=!!(s.eth&&s.eth.link&&s.eth.ip&&s.eth.ip!=='0.0.0.0');if(document.activeElement!==$('f_wm'))$('f_wm').value=s.wm;if(!s.eth){const o=$('o_auto');if(o)o.remove()}$('hd').textContent=s.name+' \u00b7 MeshCore '+(s.room?'Room Server':'Repeater');document.title=s.name;$('rst').textContent='Se cambi rete o sbagli, tieni premuto il pulsante '+s.btn+' per 5 secondi: il nodo cancella il Wi-Fi e crea la rete "'+s.apname+'" (pagina su 192.168.4.1). Se la rete salvata non risponde per 45 secondi, la crea da solo.';
+if(s.room){$('sec_nb').style.display='none';$('sec_rep').style.display='none';$('sec_msg').style.display='';$('msginfo').textContent='Pagina dei messaggi sulla porta '+s.msgport+' (utente: stanza). Ha una password propria, diversa da quella admin.'}if(s.ntp){if(document.activeElement!==$('f_ns'))$('f_ns').value=s.ntp.srv;if(document.activeElement!==$('f_ne'))$('f_ne').value=s.ntp.en?'1':'0';$('ntpinfo').textContent=s.ntp.en?(s.ntp.ok?'Orologio allineato al server.':'In attesa della risposta del server (serve una rete con accesso al server indicato).'):'Disattivato: l\'orologio resta quello del nodo; usa «Sincronizza ora» dopo ogni riavvio.'}REP=s.rep!=='off';$('b_rep').textContent=REP?'Disattiva ripetizione':'Attiva ripetizione';WM=s.wm;ETHOK=!!(s.eth&&s.eth.link&&s.eth.ip&&s.eth.ip!=='0.0.0.0');if(document.activeElement!==$('f_wm'))$('f_wm').value=s.wm;if(!s.eth){const o=$('o_auto');if(o)o.remove()}$('hd').textContent=s.name+' \u00b7 MeshCore '+(s.room?'Room Server':'Repeater');document.title=s.name;$('rst').textContent='Se cambi rete o sbagli, tieni premuto il pulsante '+s.btn+' per 5 secondi: il nodo cancella il Wi-Fi e crea la rete "'+s.apname+'" (pagina su 192.168.4.1). Se la rete salvata non risponde per 45 secondi, la crea da solo.';
 const C=jp(s.core),Rr=jp(s.rs),P=jp(s.pk);cards(C,Rr,P,s.up);sample(Rr,P);charts();
 if(first){first=false;$('f_name').value=s.name;{const q=s.radio.split(',');if(q.length==4)setRadio(+q[0],+q[1],+q[2],+q[3]);if(s.hm!==''&&!isNaN(+s.hm))$('f_hm').value=+s.hm}$('f_tx').value=s.tx;$('f_lat').value=s.lat;$('f_lon').value=s.lon;$('f_ssid').value=w.cfg||''}
 }catch(e){}}
@@ -565,6 +579,9 @@ void handleStatus() {
 #ifdef G3WEB_ROOM
   o += "\"room\":true,\"msgport\":"; o += (uint32_t)msgPort; o += ',';
 #endif
+  o += "\"ntp\":{\"en\":"; o += ntp_en ? "true" : "false";
+  o += ",\"ok\":"; o += (ntp_state == 2) ? "true" : "false";
+  o += ",\"srv\":"; jesc(o, ntp_srv); o += "},";
   o += wifi_on ? "\"wen\":true," : "\"wen\":false,";
   o += "\"wm\":"; o += (uint32_t)wifi_mode; o += ',';
 #ifdef G3WEB_ETH_PROBE
@@ -715,6 +732,28 @@ void resetWifi() {
 #endif
   restart_at = millis() + 300;
   if (restart_at == 0) restart_at = 1;
+}
+
+void handleNtp() {
+  if (!authed() || !csrfOk()) return;
+  String en = web.arg("en"), srv = web.arg("srv");
+  srv.trim();
+  if (en != "0" && en != "1") { web.send(400, "text/plain", "Valore non valido"); return; }
+  if (srv.length() < 1 || srv.length() > 63) { web.send(400, "text/plain", "Indirizzo del server non valido"); return; }
+  for (size_t i = 0; i < srv.length(); i++) {
+    char ch = srv[i];
+    if (!isalnum((unsigned char)ch) && ch != '.' && ch != '-') { web.send(400, "text/plain", "Nell'indirizzo sono ammessi solo lettere, numeri, punto e trattino"); return; }
+  }
+  ntp_en = (en == "1");
+  strncpy(ntp_srv, srv.c_str(), sizeof(ntp_srv) - 1);
+  ntp_srv[sizeof(ntp_srv) - 1] = 0;
+  g3prefs.begin("g3web", false);
+  g3prefs.putUChar("ntpen", ntp_en ? 1 : 0);
+  g3prefs.putString("ntpsrv", ntp_srv);
+  g3prefs.end();
+  if (!ntp_en) esp_sntp_stop();
+  ntp_state = 0;                         // al prossimo giro riparte col nuovo server
+  sendReply(ntp_en ? "Salvato: l'orologio si aggiorna dal server indicato" : "Aggiornamento automatico dell'orologio disattivato");
 }
 
 void handleNotFound() {
@@ -879,6 +918,9 @@ void g3web_start(G3WebPasswordFn password, G3WebExecFn exec) {
   wifi_mode = g3prefs.getUChar("wmode", g3prefs.getUChar("wen", 1) ? 1 : 0);
   if (wifi_mode > 2) wifi_mode = 1;
   wifi_on = wifi_mode != 0;
+  ntp_en = g3prefs.getUChar("ntpen", 1) != 0;
+  String ns = g3prefs.getString("ntpsrv", "");
+  if (ns.length() > 0 && ns.length() < sizeof(ntp_srv)) strncpy(ntp_srv, ns.c_str(), sizeof(ntp_srv) - 1);
   g3prefs.end();
   strncpy(saved_ssid, s.c_str(), sizeof(saved_ssid) - 1);
   strncpy(saved_pwd, p.c_str(), sizeof(saved_pwd) - 1);
@@ -909,6 +951,7 @@ void g3web_start(G3WebPasswordFn password, G3WebExecFn exec) {
   web.on("/api/cmd", HTTP_POST, handleCmd);
   web.on("/api/wifi", HTTP_POST, handleWifi);
   web.on("/api/wifimode", HTTP_POST, handleWifiMode);
+  web.on("/api/ntp", HTTP_POST, handleNtp);
 #ifdef G3WEB_ROOM
   web.on("/api/msgpw", HTTP_POST, handleMsgPw);
 #endif
@@ -984,6 +1027,31 @@ void g3web_poll() {
     }
   }
 #endif
+  // Orologio del nodo (non ha batteria tampone: dopo ogni riavvio riparte indietro): quando c'e' rete
+  // lo allinea a NTP, solo in avanti. Senza internet non succede nulla e resta il pulsante "Sincronizza ora".
+  if (ntp_en && execCmd) {
+    bool net = (wifi_on && WiFi.status() == WL_CONNECTED);
+#ifdef G3WEB_ETH_PROBE
+    net = net || ethHasIp();
+#endif
+    if (net) {
+      if (ntp_state == 0) {
+        configTime(0, 0, ntp_srv);
+        ntp_state = 1;
+        ntp_at = now;
+      } else if (ntp_state == 1 || (ntp_state == 2 && now - ntp_at > 6UL * 3600UL * 1000UL)) {
+        time_t t = time(nullptr);
+        if (t > 1735689600) {             // dopo il 1/1/2025: il server NTP ha risposto
+          char c[32], r[96] = "";
+          snprintf(c, sizeof(c), "time %lu", (unsigned long)t);
+          execCmd(1, c, r);
+          Serial.printf("[G3Web] NTP (%s): %s\n", ntp_srv, r);
+          ntp_state = 2;
+          ntp_at = now;
+        }
+      }
+    }
+  }
   if (!wifi_on) return;                // Wi-Fi spento: niente controlli di rete
 
   if (WiFi.status() == WL_CONNECTED) {
