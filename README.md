@@ -3,14 +3,16 @@
 Firmware **repeater MeshCore** per l'Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), con firmware già pronto e workflow per compilarlo online.
 **MeshCore repeater** firmware for the Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), with a ready-made build and a workflow to compile it online.
 
-La variante hardware G3 non è ancora nel ramo principale di MeshCore: viene presa dalla pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Testata su un G3 reale: si avvia, il nodo è visibile e raggiungibile dagli altri dispositivi, LED e interfaccia web funzionano. **Non testati:** portata radio ed Ethernet.
-The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Tested on a real G3: it boots, the node is visible and reachable from other devices, LEDs and web interface work. **Not tested:** radio range and Ethernet.
+La variante hardware G3 non è ancora nel ramo principale di MeshCore: viene presa dalla pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Testata su un G3 reale: si avvia, il nodo è visibile e raggiungibile dagli altri dispositivi, LED e interfaccia web funzionano. Ethernet (DHCP, 100 Mbps), modo Wi-Fi automatico, room server e pagina messaggi funzionano. **Non testata:** la portata radio.
+The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Tested on a real G3: it boots, the node is visible and reachable from other devices, LEDs and web interface work. Ethernet (DHCP, 100 Mbps), automatic Wi-Fi mode, room server and messages page work. **Not tested:** radio range.
 
 ## Cosa aggiunge / What it adds
 
 - **Coding rate 8** come predefinito (preset EU/UK Narrow 869.618 MHz, SF8, BW 62.5, CR8). / **Coding rate 8** as default (EU/UK Narrow preset).
 - **LED:** il LED blu (LoRa) si accende quando il nodo trasmette, il LED LINK quando riceve un pacchetto. / **LEDs:** the blue (LoRa) LED lights up on transmit, the LINK LED on receive.
 - **Risparmio energetico disattivato** sul G3 (alimentato dalla rete): il nodo resta sempre acceso. Con l'interfaccia web attiva lo è anche sulla Heltec V3, perché lo sleep spegnerebbe il Wi-Fi. / **Power saving disabled** on the G3 (mains powered): the node stays always on. With the web interface on, the same applies to the Heltec V3, since sleep would switch Wi-Fi off.
+- **Ethernet** reale sul G3 (CH390, DHCP), **modo Wi-Fi** (sempre acceso / spento / automatico), **sincronizzazione dell'ora via NTP**, **nomi dei vicini**. / Real **Ethernet** on the G3 (CH390, DHCP), **Wi-Fi mode** (always on / off / automatic), **NTP clock sync**, **neighbor names**.
+- **Room Server** per il G3 con **pagina web dei messaggi** (leggere e scrivere), opzionale. / **Room Server** build for the G3 with an optional **web messages page** (read and write).
 - **Interfaccia web** (opzionale, vedi sotto) per stato e configurazione. / **Web interface** (optional, see below) for status and configuration.
 
 ## Attenzione: password / Warning: password
@@ -28,16 +30,18 @@ The ready-made firmware uses a **generic admin password: `admin`**. Anyone can r
 
 1. Fai un **Fork** di questo repository (devi avere nella radice anche `G3Web.h` e `G3Web.cpp`). / **Fork** this repository (`G3Web.h` and `G3Web.cpp` must stay in the repository root).
 2. **Actions → Build repeater → Run workflow**.
-3. Scegli la **scheda** (`ThinkNode G3` o `Heltec V3`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3` or `Heltec V3`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
+3. Scegli la **scheda** (`ThinkNode G3`, `ThinkNode G3 Room Server` o `Heltec V3`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3`, `ThinkNode G3 Room Server` or `Heltec V3`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
    - `link_led_level`: solo G3, polarità del LED LINK, **LOW** (predefinito). / G3 only, LINK LED polarity, **LOW** (default).
    - `web_ui`: includi l'interfaccia web (predefinito: sì). / include the web interface (default: yes).
-4. Con la spunta verde scarica `g3-repeater` (o `v3-repeater`) da *Artifacts*. / When it is green, download `g3-repeater` (or `v3-repeater`) from *Artifacts*.
+   - Solo Room Server / Room Server only: `room_password` (password per entrare nella stanza dall'app; vuota = `hello`), `messages_port` (porta della pagina messaggi, predefinita `8080`, non 80) e `messages_password` (obbligatoria con `web_ui`: 4–32 lettere/numeri, **diversa** dalla password admin e da quella della stanza). / `room_password` (password to join the room from the app; empty = `hello`), `messages_port` (messages page port, default `8080`, not 80) and `messages_password` (required with `web_ui`: 4–32 letters/numbers, **different** from the admin and room passwords).
+   - Con `web_ui` disattivato si ottiene un room server semplice, senza Wi-Fi né pagine. / With `web_ui` off you get a plain room server with no Wi-Fi or pages.
+4. Con la spunta verde scarica `g3-repeater`, `g3-room-server` (o `v3-repeater`) da *Artifacts*. / When it is green, download `g3-repeater`, `g3-room-server` (or `v3-repeater`) from *Artifacts*.
 5. **Cancella l'esecuzione** dal tuo fork: la password resta visibile e finisce nel firmware. / **Delete the run** from your fork: the password stays visible and is embedded in the firmware.
 
 ### Heltec V3 (sperimentale / experimental)
 
-Scegliendo `Heltec V3` il workflow compila il ripetitore MeshCore per l'Heltec V3 con le stesse aggiunte (coding rate 8 e interfaccia web, pulsante PRG per il reset del Wi-Fi). Il LED LINK e la polarità sono solo per il G3. **Non ancora testato su una V3 reale.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
-Choosing `Heltec V3` builds the MeshCore repeater for the Heltec V3 with the same additions (coding rate 8 and web interface, PRG button for the Wi-Fi reset). The LINK LED and its polarity are G3 only. **Not yet tested on a real V3.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
+Scegliendo `Heltec V3` il workflow compila il ripetitore MeshCore per l'Heltec V3 con le stesse aggiunte (coding rate 8 e interfaccia web, pulsante PRG per il reset del Wi-Fi). Il LED LINK e la polarità sono solo per il G3. **Non ancora testato su una V3 reale con l'ultimo firmware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
+Choosing `Heltec V3` builds the MeshCore repeater for the Heltec V3 with the same additions (coding rate 8 and web interface, PRG button for the Wi-Fi reset). The LINK LED and its polarity are G3 only. **Not yet tested on a real V3 with the latest firmware.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
 
 ## Flash (Windows, esptool)
 
@@ -96,6 +100,25 @@ La scelta resta salvata dopo il riavvio. / The choice is kept across reboots.
 - Se la rete salvata non risponde per 45 secondi, `Repeater-setup` riappare da solo. / If the saved network does not answer for 45 seconds, `Repeater-setup` comes back by itself.
 
 **Sicurezza / Security**: accesso con password (blocco temporaneo dopo 5 tentativi sbagliati), protezione contro richieste da altre pagine, HTTP non cifrato. / password login (temporary lockout after 5 wrong attempts), protection against cross-site requests, unencrypted HTTP.
+
+**Ora (NTP) / Clock (NTP)**
+- Il nodo non ha batteria per l'orologio: dopo ogni riavvio l'ora è sbagliata. Con Wi-Fi o cavo attivi si sincronizza via **NTP**. Nella sezione *Ora* puoi attivarlo/disattivarlo e indicare **il tuo server NTP** (es. il router di casa). Serve la UDP 123 verso il server. / The node has no clock battery: the time is wrong after each reboot. With Wi-Fi or cable up it syncs via **NTP**. In the *Ora* section you can enable/disable it and set **your own NTP server** (e.g. your home router). UDP 123 to the server is needed.
+- L'ora viene solo portata avanti; ricontrollo ogni 6 ore. *Sincronizza ora* usa l'ora del browser. / The time is only moved forward; rechecked every 6 hours. *Sincronizza ora* uses the browser's time.
+
+**Nomi dei vicini / Neighbor names**
+- Nell'elenco dei vicini il nome compare quando il nodo ne riceve l'advert. I nomi stanno in RAM e si perdono al riavvio. / The neighbor list shows a name once the node hears its advert. Names are kept in RAM and lost on reboot.
+- Le colonne dei vicini: ID del nodo, secondi dall'ultimo ascolto, SNR. / Neighbor columns: node ID, seconds since last heard, SNR.
+
+## Room Server e pagina messaggi / Room Server and messages page
+
+Scegliendo `ThinkNode G3 Room Server` il G3 diventa una stanza MeshCore (nella stessa app si entra con la `room_password`). Con `web_ui` attivo ci sono due pagine **separate**: / Choosing `ThinkNode G3 Room Server` turns the G3 into a MeshCore room (join it from the app with the `room_password`). With `web_ui` on there are two **separate** pages:
+- porta **80**: gestione (utente `admin`, password admin), da tenere solo in rete locale. / port **80**: management (user `admin`, admin password), keep it on the local network only.
+- porta **`messages_port`** (8080): messaggi (utente `stanza`, password messaggi). Si leggono e si **inviano** messaggi; quelli inviati dal web appaiono scritti dalla stanza, con il nome davanti. Massimo 151 byte. / port **`messages_port`** (8080): messages (user `stanza`, messages password). You can read and **send** messages; web posts appear as written by the room, with the name in front. Max 151 bytes.
+- La password dei messaggi si cambia dalla pagina sulla porta 80. / The messages password can be changed from the port-80 page.
+- Sono mantenuti gli ultimi 32 messaggi, **solo in RAM**: si perdono al riavvio. / The last 32 messages are kept **in RAM only**: lost on reboot.
+- HTTP non cifrato: se la esponi, pubblica solo la porta messaggi, dietro un reverse proxy HTTPS. / Unencrypted HTTP: if you expose it, publish only the messages port, behind an HTTPS reverse proxy.
+- Impostazioni già salvate da un firmware precedente prevalgono sulla `room_password` di compilazione: da seriale usa `set guest.password NuovaPassword`. / Settings saved by a previous firmware override the build-time `room_password`: over serial use `set guest.password NewPassword`.
+- I messaggi arrivano all'app solo se l'orologio è corretto (vedi NTP). / Messages reach the app only if the clock is right (see NTP).
 
 ## Dopo il flash / After flashing
 
