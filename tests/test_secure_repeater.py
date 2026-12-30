@@ -7,10 +7,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import re
+from datetime import datetime, timezone, timedelta
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 example = root / "examples/simple_repeater"
 source = (example / "MyMesh.cpp").read_text()
+header = (example / "MyMesh.h").read_text()
+assert re.search(r'(?m)^\s*#define\s+FIRMWARE_VERSION\s+"[vV]?[0-9]+\.[0-9]+\.[0-9]+c"\s*$', header)
+today = datetime.now(timezone.utc)
+months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+valid_dates = {f"{d.day} {months[d.month - 1]} {d.year}"
+               for d in (today, today - timedelta(days=1))}
+date = re.search(r'(?m)^\s*#define\s+FIRMWARE_BUILD_DATE\s+"([^"]+)"\s*$', header)
+assert date and date[1] in valid_dates and len(date[1].encode("ascii")) <= 11
 load_start = source.index("  // Separate NVS setting:")
 load_end = source.index("  acl.load(", load_start)
 cli_start = source.index("  // Same authenticated CLI entry point")

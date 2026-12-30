@@ -3,6 +3,8 @@
 from pathlib import Path
 import argparse
 import shutil
+import re
+from datetime import datetime, timezone
 
 HERE = Path(__file__).resolve().parent
 
@@ -13,6 +15,24 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
+def mark_build(header):
+    """Keep upstream release number, add c, and stamp this build in UTC."""
+    today = datetime.now(timezone.utc)
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    build_date = f"{today.day} {months[today.month - 1]} {today.year}"
+    assert len(build_date.encode("ascii")) <= 11
+    version = r'(?m)^([ \t]*#define[ \t]+FIRMWARE_VERSION[ \t]+")([vV]?[0-9]+\.[0-9]+\.[0-9]+)c?("[ \t]*)$'
+    header, count = re.subn(version, r'\g<1>\g<2>c\g<3>', header)
+    if count != 1:
+        raise RuntimeError("Unexpected upstream FIRMWARE_VERSION")
+    date = r'(?m)^([ \t]*#define[ \t]+FIRMWARE_BUILD_DATE[ \t]+")[^"\n]+("[ \t]*)$'
+    header, count = re.subn(date, lambda m: m[1] + build_date + m[2], header)
+    if count != 1:
+        raise RuntimeError("Unexpected upstream FIRMWARE_BUILD_DATE")
+    return header
+
+
 def apply(root, board):
     if board not in ("ThinkNode G3", "Heltec V3", "Heltec V4 OLED"):
         raise ValueError("Secure patch is repeater-only")
@@ -21,6 +41,7 @@ def apply(root, board):
     source = example / "MyMesh.cpp"
     h = replace_once(header.read_text(), "  NodePrefs _prefs;\n",
                      "  NodePrefs _prefs;\n  bool _secure_mode = false;\n")
+    h = mark_build(h)
     c = replace_once(source.read_text(), '#include "MyMesh.h"\n',
                      '#include "MyMesh.h"\n#include "SecureRepeaterPolicy.h"\n#include <Preferences.h>\n')
     c = replace_once(c, "  if (_prefs.disable_fwd) return false;\n",

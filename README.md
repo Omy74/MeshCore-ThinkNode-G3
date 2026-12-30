@@ -60,6 +60,8 @@ powersaving off
 
 Solo i repeater G3, Heltec V3 e V4 OLED; il Room Server non cambia. / G3, Heltec V3 and V4 OLED repeaters only; the Room Server is unchanged.
 
+La versione dei repeater conserva il numero MeshCore upstream e aggiunge il suffisso `c` (es. `v1.19.0c`); la data è quella della compilazione (UTC) visibile con `ver`, sul display se presente e nella WebUI G3. / Repeater builds retain the upstream MeshCore version with a `c` suffix (e.g. `v1.19.0c`); the build date (UTC) is shown by `ver`, on the display where present, and in the G3 WebUI.
+
 | Traffico / traffic | Normal | Secure Only |
 |---|---|---|
 | Gruppi standard / standard groups | ✓ | — |
