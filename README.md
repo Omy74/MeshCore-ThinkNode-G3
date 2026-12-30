@@ -10,10 +10,11 @@ The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull
 
 - **Coding rate 8** come predefinito (preset EU/UK Narrow 869.618 MHz, SF8, BW 62.5, CR8). / **Coding rate 8** as default (EU/UK Narrow preset).
 - **LED:** il LED blu (LoRa) si accende quando il nodo trasmette, il LED LINK quando riceve un pacchetto. / **LEDs:** the blue (LoRa) LED lights up on transmit, the LINK LED on receive.
-- **Risparmio energetico disattivato** sul G3 (alimentato dalla rete): il nodo resta sempre acceso. Con l'interfaccia web attiva lo è anche sulla Heltec V3, perché lo sleep spegnerebbe il Wi-Fi. / **Power saving disabled** on the G3 (mains powered): the node stays always on. With the web interface on, the same applies to the Heltec V3, since sleep would switch Wi-Fi off.
+- **Risparmio energetico disattivato** per i repeater G3 e Heltec V3: restano in ascolto LoRa anche senza interfaccia web. / **Power saving disabled** for G3 and Heltec V3 repeaters: they keep listening on LoRa even without the web interface.
 - **Ethernet** reale sul G3 (CH390, DHCP), **modo Wi-Fi** (sempre acceso / spento / automatico), **sincronizzazione dell'ora via NTP**, **nomi dei vicini**. / Real **Ethernet** on the G3 (CH390, DHCP), **Wi-Fi mode** (always on / off / automatic), **NTP clock sync**, **neighbor names**.
 - **Room Server** per il G3 con **pagina web dei messaggi** (leggere e scrivere), opzionale. / **Room Server** build for the G3 with an optional **web messages page** (read and write).
-- **Interfaccia web** (opzionale, vedi sotto) per stato e configurazione. / **Web interface** (optional, see below) for status and configuration.
+- **Interfaccia web** (opzionale, solo G3) per stato e configurazione. / **Web interface** (optional, G3 only) for status and configuration.
+- **Filtro gruppi Secure** sui repeater G3 e V3, configurabile da CLI LoRa o seriale e dalla web UI del G3. / **Secure group filter** on G3 and V3 repeaters, configurable through LoRa or serial CLI and the G3 web UI.
 
 ## Attenzione: password / Warning: password
 
@@ -28,7 +29,7 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
 2. **Actions → Build repeater → Run workflow**.
 3. Scegli la **scheda** (`ThinkNode G3`, `ThinkNode G3 Room Server` o `Heltec V3`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3`, `ThinkNode G3 Room Server` or `Heltec V3`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
    - `link_led_level`: solo G3, polarità del LED LINK, **LOW** (predefinito). / G3 only, LINK LED polarity, **LOW** (default).
-   - `web_ui`: includi l'interfaccia web (predefinito: sì). / include the web interface (default: yes).
+   - `web_ui`: includi l'interfaccia web (solo G3, predefinito: sì; ignorato sulla V3). / include the web interface (G3 only, default: yes; ignored on V3).
    - Solo Room Server / Room Server only: `room_password` (password per entrare nella stanza dall'app; vuota = `hello`), `messages_port` (porta della pagina messaggi, predefinita `8080`, non 80) e `messages_password` (obbligatoria con `web_ui`: 4–32 lettere/numeri, **diversa** dalla password admin e da quella della stanza). / `room_password` (password to join the room from the app; empty = `hello`), `messages_port` (messages page port, default `8080`, not 80) and `messages_password` (required with `web_ui`: 4–32 letters/numbers, **different** from the admin and room passwords).
    - Con `web_ui` disattivato si ottiene un room server semplice, senza Wi-Fi né pagine. / With `web_ui` off you get a plain room server with no Wi-Fi or pages.
 4. Con la spunta verde scarica `g3-repeater`, `g3-room-server` (o `v3-repeater`) da *Artifacts*. / When it is green, download `g3-repeater`, `g3-room-server` (or `v3-repeater`) from *Artifacts*.
@@ -36,8 +37,34 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
 
 ### Heltec V3 (sperimentale / experimental)
 
-Scegliendo `Heltec V3` il workflow compila il ripetitore MeshCore per l'Heltec V3 con le stesse aggiunte (coding rate 8 e interfaccia web, pulsante PRG per il reset del Wi-Fi). Il LED LINK e la polarità sono solo per il G3. **Non ancora testato su una V3 reale con l'ultimo firmware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
-Choosing `Heltec V3` builds the MeshCore repeater for the Heltec V3 with the same additions (coding rate 8 and web interface, PRG button for the Wi-Fi reset). The LINK LED and its polarity are G3 only. **Not yet tested on a real V3 with the latest firmware.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
+Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, sempre in ascolto LoRa e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **La nuova versione è da collaudare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
+Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, continuous LoRa reception and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **The new version requires hardware testing.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
+
+## Modalità Secure / Secure mode
+
+Solo i repeater G3 e Heltec V3; il Room Server non cambia. / G3 and Heltec V3 repeaters only; the Room Server is unchanged.
+
+| Traffico / traffic | Normal | Secure Only |
+|---|---|---|
+| Gruppi standard / standard groups | ✓ | — |
+| Gruppi MeshCore-Secure 1.19.0c / Secure groups | ✓ | ✓ |
+| ADVERT (propri e inoltrati) / local and forwarded ADVERT | ✓ | ✓ |
+| Messaggi diretti, login, CLI LoRa e risposte / DMs, login, LoRa CLI and replies | ✓ | ✓ |
+| Scoperta e diagnostica percorso / discovery and path diagnostics | ✓ | ✓ |
+
+Da seriale o dalla console dell'app ufficiale, dopo il normale login admin remoto / From serial or the official app console after normal remote admin login:
+
+```text
+get secure
+set secure true
+set secure false
+```
+
+- `true` = Secure Only; `false` = Normal (default). Nessun riavvio richiesto; scelta salvata in NVS (separata dal filesystem). Per tornare alla modalità predefinita usa `set secure false`. / No restart required; stored in NVS (separate from filesystem). Use `set secure false` to restore the default.
+- Sul G3 con web UI, **Configurazione → Filtro gruppi** mostra lo stato e consente di cambiarlo. / On G3 with web UI, **Configuration → Filtro gruppi** shows and switches the mode.
+- Gli ADVERT e i limiti di salto/regione, il rilevamento dei loop e il comando `set repeat off` conservano le regole originali. Se si disattiva la ripetizione, non è garantito il transito attraverso quel nodo. / ADVERT, hop/region limits, loop detection and `set repeat off` retain their upstream rules. Turning repeating off disables transit through that node.
+- La modalità Secure Only riconosce il **formato** dei pacchetti di gruppo Secure, non verifica autenticità o appartenenza a un canale: il ripetitore non ha le chiavi. I messaggi diretti standard possono transitare, perché indistinguibili dai comandi CLI cifrati; gli altri tipi non necessari (es. raw custom/multipart) sono esclusi. / Secure Only recognizes Secure group **framing**, not authenticity or channel membership: the relay has no keys. Ordinary DMs can transit because they are indistinguishable from encrypted CLI commands; unrelated types (e.g. raw custom/multipart) are excluded.
+- Il filtro si applica ai nuovi inoltri; eventuali pacchetti già accodati possono terminare la trasmissione. / The filter applies to new forwarding decisions; previously queued packets may finish transmitting.
 
 ## Flash (Windows, esptool)
 
@@ -64,7 +91,7 @@ Ripristino dell'originale / Restore the original: `write_flash 0 g3_backup.bin`.
 
 ## Interfaccia web / Web interface
 
-Inclusa se `web_ui` è attivo. Si usa solo in **HTTP sulla rete locale**: non esporla su Internet. / Included when `web_ui` is on. **HTTP on the local network only**: do not expose it to the Internet.
+Solo G3, inclusa se `web_ui` è attivo. Si usa solo in **HTTP sulla rete locale**: non esporla su Internet. / G3 only, included when `web_ui` is on. **HTTP on the local network only**: do not expose it to the Internet.
 
 **Primo avvio / First start**
 1. Collegati alla rete Wi-Fi aperta **`Repeater-setup`** e apri `http://192.168.4.1/`. / Join the open Wi-Fi **`Repeater-setup`** and open `http://192.168.4.1/`.
@@ -92,7 +119,7 @@ Nella sezione *Wi-Fi* il menu offre: / The *Wi-Fi* section has a menu with:
 La scelta resta salvata dopo il riavvio. / The choice is kept across reboots.
 
 **Reset del Wi-Fi / Wi-Fi reset**
-- Tieni premuto **Reload** (sull'Heltec V3: **PRG**) per **5 secondi**: il nodo cancella il Wi-Fi salvato e ricrea `Repeater-setup`. / Hold **Reload** (on the Heltec V3: **PRG**) for **5 seconds**: the node clears the saved Wi-Fi and brings `Repeater-setup` back.
+- Tieni premuto **Reload** per **5 secondi**: il nodo cancella il Wi-Fi salvato e ricrea `Repeater-setup`. / Hold **Reload** for **5 seconds**: the node clears the saved Wi-Fi and brings `Repeater-setup` back.
 - Se la rete salvata non risponde per 45 secondi, `Repeater-setup` riappare da solo. / If the saved network does not answer for 45 seconds, `Repeater-setup` comes back by itself.
 
 **Sicurezza / Security**: accesso con password (blocco temporaneo dopo 5 tentativi sbagliati), protezione contro richieste da altre pagine, HTTP non cifrato. / password login (temporary lockout after 5 wrong attempts), protection against cross-site requests, unencrypted HTTP.

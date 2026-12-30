@@ -37,7 +37,7 @@ on:
           - HIGH
         default: LOW
       web_ui:
-        description: Includi interfaccia web e Wi-Fi (richiede G3Web.h e G3Web.cpp nel repository)
+        description: Includi interfaccia web e Wi-Fi (solo G3; ignorato su Heltec V3)
         type: boolean
         default: true
 jobs:
@@ -78,7 +78,7 @@ jobs:
           ROOM = BOARD == 'ThinkNode G3 Room Server'
           ROOMPW = os.environ['ROOMPW'].strip() or 'hello'
           assert re.fullmatch(r'[A-Za-z0-9]+', ROOMPW), "La password della stanza deve contenere solo lettere e numeri"
-          WEB = os.environ['WEB'] == 'true'
+          WEB = os.environ['WEB'] == 'true' and BOARD != 'Heltec V3'
           if ROOM and WEB:
               MSGPORT = os.environ['MSGPORT'].strip() or '8080'
               MSGPW = os.environ['MSGPW'].strip()
@@ -121,9 +121,6 @@ jobs:
               wr = "-D WRAPPER_CLASS=CustomSX1262Wrapper"
               assert wr in s, "WRAPPER_CLASS non trovato"
               s = s.replace(wr, "-D WRAPPER_CLASS=ThinkNodeG3Wrapper")
-          else:
-              # Heltec V3: il pulsante di reset e' PRG
-              s = s.replace("  -D LORA_CR=8\n", "  -D LORA_CR=8\n  -D G3WEB_BTN_NAME='\"PRG\"'\n")
           open(p, 'w').write(s)
 
           if BOARD != 'Heltec V3':
@@ -231,17 +228,25 @@ jobs:
                   s = s.replace(b2, b2 + '      g3web_note_name(id.pub_key, parser.getName());\n')
                   open(m, 'w').write(s)
 
-          # G3 (alimentato dalla rete): risparmio energetico sempre disattivato
-          if BOARD != 'Heltec V3' and not ROOM:
+          # Repeater: sempre in ascolto, anche senza interfaccia web.
+          if not ROOM:
               m = 'examples/simple_repeater/main.cpp'
               s = open(m).read()
               ps = 'if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {'
               assert s.count(ps) == 1, "blocco powersaving non trovato"
-              s = s.replace(ps, 'if (false && the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {  // G3: sempre acceso')
+              s = s.replace(ps, 'if (false && the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {  // repeater: sempre acceso')
               open(m, 'w').write(s)
 
           open(os.environ['GITHUB_ENV'], 'a').write('PIOENV=' + pioenv + '\n')
           EOF
+      - name: Applica modalita Secure (solo repeater)
+        if: ${{ inputs.board != 'ThinkNode G3 Room Server' }}
+        env:
+          BOARD: ${{ inputs.board }}
+        run: python3 own/secure_repeater.py --board "$BOARD"
+      - name: Verifica filtro Secure (solo repeater)
+        if: ${{ inputs.board != 'ThinkNode G3 Room Server' }}
+        run: python3 own/tests/test_secure_repeater.py
       - run: pio run -e ${{ env.PIOENV }}
       - uses: actions/upload-artifact@v4
         with:
