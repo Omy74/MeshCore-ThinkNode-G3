@@ -1,10 +1,21 @@
-# MeshCore repeater per Elecrow ThinkNode G3 / MeshCore repeater for Elecrow ThinkNode G3
+# MeshCore Secure Repeaters — ThinkNode G3, Heltec V3 e V4 OLED
 
-Firmware **repeater MeshCore** per l'Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), con un workflow per compilarlo online.
-**MeshCore repeater** firmware for the Elecrow **ThinkNode G3** (ILM13103D, ESP32-S3 + SX1262), with a workflow to compile it online.
+Estensione indipendente del firmware [MeshCore](https://github.com/meshcore-dev/MeshCore), dedicata ai ripetitori LoRa e al filtro dei canali [MeshCore-Secure](https://github.com/Omy74/MeshCore-Secure-Community). Compatibile con l’app ufficiale e con la rete MeshCore standard. Il repository originale conserva il nome storico del ThinkNode G3; oggi include anche Heltec V3, Heltec V4 OLED e il Room Server sperimentale G3.
 
-La variante hardware G3 non è ancora nel ramo principale di MeshCore: viene presa dalla pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Testata su un G3 reale: si avvia, il nodo è visibile e raggiungibile dagli altri dispositivi, LED e interfaccia web funzionano. Ethernet (DHCP, 100 Mbps), modo Wi-Fi automatico, room server e pagina messaggi funzionano. **Non testata:** la portata radio.
-The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Tested on a real G3: it boots, the node is visible and reachable from other devices, LEDs and web interface work. Ethernet (DHCP, 100 Mbps), automatic Wi-Fi mode, room server and messages page work. **Not tested:** radio range.
+Independent [MeshCore](https://github.com/meshcore-dev/MeshCore) firmware extension for LoRa repeaters and filtering [MeshCore-Secure](https://github.com/Omy74/MeshCore-Secure-Community) channels. Compatible with the official app and standard MeshCore network. The repository retains its historical ThinkNode G3 name; it now also includes Heltec V3, Heltec V4 OLED and the experimental G3 Room Server.
+
+**Solo sorgenti / Source only:** non sono distribuiti firmware precompilati. Il workflow permette di costruire il proprio firmware. / No prebuilt firmware is distributed. The workflow lets you build your own firmware.
+
+## Dispositivi e stato dei collaudi / Devices and validation status
+
+| Target | Filtro Secure / Secure filter | WebUI | Light sleep | Stato / Status |
+|---|---|---|---|---|
+| ThinkNode G3 Repeater (ILM13103D) | CLI + WebUI | ✓ | — | Collaudato su hardware: ADVERT, CLI LoRa, WebUI, filtro e persistenza / Hardware-tested: ADVERT, LoRa CLI, WebUI, filtering and persistence |
+| Heltec V3 Repeater | CLI | — | Opzionale / Optional | Compilazione riuscita anche con data/versione aggiornate; risveglio e consumo da verificare su hardware / Successful build including version/date update; wakeup and power consumption require hardware verification |
+| Heltec V4 OLED Repeater | CLI | — | Opzionale / Optional | Target predisposto; test automatici superati, compilazione e collaudo sul dispositivo da eseguire / Target prepared; automated tests passed, firmware build and device validation pending |
+| ThinkNode G3 Room Server | — | Opzionale / Optional | Invariato / Unchanged | Sperimentale; pagina messaggi e gestione web già verificate / Experimental; messages page and web management previously tested |
+
+Stato al / Status as of **30 Dec 2026**. La variante G3 viene importata dalla pull request MeshCore [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). Il V3 e il V4 usano le varianti hardware native; il V4 TFT non è incluso. / The G3 variant is imported from MeshCore pull request [#3570](https://github.com/meshcore-dev/MeshCore/pull/3570). V3 and V4 use upstream hardware variants; V4 TFT is not included.
 
 ## Cosa aggiunge / What it adds
 
@@ -16,16 +27,17 @@ The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull
 - **Interfaccia web** (opzionale, solo G3) per stato e configurazione. / **Web interface** (optional, G3 only) for status and configuration.
 - **Filtro gruppi Secure** sui repeater G3, V3 e V4 OLED, configurabile da CLI LoRa o seriale e dalla web UI del G3. / **Secure group filter** on G3, V3 and V4 OLED repeaters, configurable through LoRa or serial CLI and the G3 web UI.
 
-## Attenzione: password / Warning: password
+## Attenzione: password e binari / Warning: credentials and binaries
 
-Scegli una **password admin tua** in fase di compilazione e **cambiala** se necessario (comando `password NuovaPassword`, controlla con `help`).
-Choose **your own admin password** at build time and **change it** if needed (`password NewPassword` command, check with `help`).
+Le password di compilazione possono essere visibili nei log di GitHub Actions e sono incorporate nel firmware. In un repository pubblico gli artifact possono essere scaricati da altri utenti. Per configurazioni reali, compila localmente o usa una copia privata del repository; non inserire credenziali reali o riutilizzate in build pubbliche. Scarica i file, elimina l’esecuzione (compresi gli artifact) e conserva il backup in privato. Se credenziali reali sono già state esposte, cambiale dal dispositivo: la cancellazione delle build non revoca eventuali copie scaricate.
+
+Build-time passwords may be visible in GitHub Actions logs and are embedded in firmware. Other users can download artifacts from public repositories. Build locally or in a private copy of the repository for real deployments; do not enter real or reused credentials in public builds. Download the files, delete the run (including artifacts), and keep backups private. If real credentials were previously exposed, change them on the device: deleting builds does not revoke already downloaded copies.
 
 ## Compila il tuo firmware / Build your own firmware
 
-Non vengono distribuiti binari: il firmware si compila online dal proprio fork. / No binaries are distributed: you build the firmware online from your own fork.
+Non vengono distribuiti binari dal progetto. Compila in una copia privata del repository oppure, per test con credenziali fittizie, in un fork pubblico. / The project distributes no binaries. Build in a private copy of the repository, or in a public fork for tests with dummy credentials.
 
-1. Fai un **Fork** di questo repository (devi avere nella radice anche `G3Web.h` e `G3Web.cpp`). / **Fork** this repository (`G3Web.h` and `G3Web.cpp` must stay in the repository root).
+1. Copia il repository completo (inclusi `.github/workflows/build.yml`, `G3Web.h`, `G3Web.cpp`, `secure_repeater.py`, `SecureRepeaterPolicy.h` e `tests/`). Preferisci una copia privata per le build di produzione. / Copy the complete repository (including these files and directories). Prefer a private copy for production builds.
 2. **Actions → Build repeater → Run workflow**.
 3. Scegli la **scheda** (`ThinkNode G3`, `ThinkNode G3 Room Server`, `Heltec V3` o `Heltec V4 OLED`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3`, `ThinkNode G3 Room Server`, `Heltec V3` or `Heltec V4 OLED`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
    - `link_led_level`: solo G3, polarità del LED LINK, **LOW** (predefinito). / G3 only, LINK LED polarity, **LOW** (default).
@@ -33,12 +45,12 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
    - Solo Room Server / Room Server only: `room_password` (password per entrare nella stanza dall'app; vuota = `hello`), `messages_port` (porta della pagina messaggi, predefinita `8080`, non 80) e `messages_password` (obbligatoria con `web_ui`: 4–32 lettere/numeri, **diversa** dalla password admin e da quella della stanza). / `room_password` (password to join the room from the app; empty = `hello`), `messages_port` (messages page port, default `8080`, not 80) and `messages_password` (required with `web_ui`: 4–32 letters/numbers, **different** from the admin and room passwords).
    - Con `web_ui` disattivato si ottiene un room server semplice, senza Wi-Fi né pagine. / With `web_ui` off you get a plain room server with no Wi-Fi or pages.
 4. Con la spunta verde scarica `g3-repeater`, `g3-room-server` (o `v3-repeater`, `v4-repeater`) da *Artifacts*. / When it is green, download `g3-repeater`, `g3-room-server` (or `v3-repeater`, `v4-repeater`) from *Artifacts*.
-5. **Cancella l'esecuzione** dal tuo fork: la password resta visibile e finisce nel firmware. / **Delete the run** from your fork: the password stays visible and is embedded in the firmware.
+5. **Cancella l'esecuzione** quando hai scaricato l’artifact e il backup è al sicuro; gli artifact associati vengono eliminati. / **Delete the run** after downloading the artifact and securing the backup; associated artifacts are removed.
 
 ### Heltec V3 (sperimentale / experimental)
 
-Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, con risparmio energetico opzionale e ricevitore LoRa attivo, e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **La nuova versione è da collaudare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
-Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, optional power saving with LoRa reception maintained, and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **The new version requires hardware testing.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
+Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, con risparmio energetico opzionale e ricevitore LoRa attivo, e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **Compilazione riuscita; risveglio e consumo in standby da verificare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
+Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, optional power saving with LoRa reception maintained, and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **Build successful; wakeup and standby power consumption require hardware verification.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
 
 ### Heltec V4 OLED (sperimentale / experimental)
 
@@ -86,26 +98,37 @@ set secure false
 
 ## Flash (Windows, esptool)
 
-**Fai prima il backup del firmware originale / Back up the original firmware first:**
+Usa esclusivamente i binari del target corretto. Prima di scrivere, verifica la porta seriale e la dimensione della flash del dispositivo. / Use only the binaries for the correct target. Check the serial port and flash size before writing.
 
+**Backup completo prima dell'aggiornamento / Full backup before updating:**
+
+```powershell
+py -3.12 -m esptool --chip esp32s3 -p COM5 flash_id
 ```
-py -3.12 -m esptool --chip esp32s3 -p COM5 -b 460800 read_flash 0 0x800000 g3_backup.bin
+
+Per una flash da 8 MiB (esempio per G3 o V3, dopo verifica) / For an 8 MiB flash (example for G3 or V3, after verification):
+
+```powershell
+py -3.12 -m esptool --chip esp32s3 -p COM5 -b 460800 read_flash 0 0x800000 repeater_backup.bin
 ```
 
-Il file deve pesare 8.388.608 byte. / The file must be 8,388,608 bytes.
+Verifica che il backup sia di 8.388.608 byte. Per un’altra dimensione, in particolare sul V4, usa la dimensione effettiva rilevata. / Check that the backup is 8,388,608 bytes. For a different capacity, particularly V4, use the actual detected flash size.
 
-Poi / Then:
+**Aggiornamento senza cancellazione completa / Update without full erase:**
 
-```
-py -3.12 -m esptool --chip esp32s3 -p COM5 erase_flash
+```powershell
 py -3.12 -m esptool --chip esp32s3 -p COM5 -b 460800 write_flash 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 firmware.bin
 ```
 
+Gli indirizzi sono quelli dei target previsti dal workflow. A parità di layout, non eseguire `erase_flash` per conservare configurazione, identità e NVS. Verifica prima la compatibilità delle partizioni, soprattutto se provieni da un firmware diverso. Una cancellazione completa è riservata a un ripristino intenzionale dopo backup verificato. / These offsets are for the workflow targets. With an unchanged partition layout, avoid `erase_flash` to preserve settings, identity and NVS. Check layout compatibility first, particularly when migrating from another firmware. Full erase is only for an intentional reset after a verified backup.
+
 Cambia `COM5` con la tua porta. Se compare "Failed to connect": tieni premuto BOOT, tocca RST, rilascia BOOT. / Replace `COM5` with your port. If you see "Failed to connect": hold BOOT, tap RST, release BOOT.
 
-Su Python 3.15 esptool non si installa (PyYAML senza pacchetti precompilati): usa Python 3.12. / On Python 3.15 esptool fails to install (no prebuilt PyYAML): use Python 3.12.
+Ripristino del backup completo sullo stesso dispositivo / Restore the full backup on the same device:
 
-Ripristino dell'originale / Restore the original: `write_flash 0 g3_backup.bin`.
+```powershell
+py -3.12 -m esptool --chip esp32s3 -p COM5 -b 460800 write_flash 0 repeater_backup.bin
+```
 
 ## Interfaccia web / Web interface
 
@@ -119,6 +142,7 @@ Solo G3, inclusa se `web_ui` è attivo. Si usa solo in **HTTP sulla rete locale*
 
 **Cosa si può fare / Features**
 - Stato: nome, versione, orologio, radio, potenza, ripetizione, posizione, Wi-Fi, Ethernet, memoria, statistiche e vicini, con **grafici in tempo reale** (rumore di fondo, RSSI, SNR, pacchetti). I grafici non vengono salvati: ripartono a ogni apertura della pagina. / Status: name, version, clock, radio, power, repeat mode, position, Wi-Fi, Ethernet, memory, stats and neighbors, with **live charts** (noise floor, RSSI, SNR, packets). Charts are not stored: they restart each time the page is opened.
+- **Filtro gruppi:** il pulsante Normal/Secure Only applica immediatamente la scelta senza riavvio e la conserva in NVS; la CLI LoRa resta disponibile in entrambe le modalità. / The Normal/Secure Only button immediately applies and persists the setting without reboot; LoRa CLI remains available in both modes.
 - **Ripetizione on/off:** il pulsante *Disattiva/Attiva ripetizione* spegne l'inoltro dei messaggi; il nodo resta attivo, ma non ripete (equivale a `set repeat off`). / **Repeat on/off:** the *Disattiva/Attiva ripetizione* button turns message forwarding off; the node stays up but does not repeat (same as `set repeat off`).
 - Configurazione: nome, **radio con menu a tendina** (preset delle regioni come nell'app, frequenza, larghezza di banda, SF, CR, dimensione hash del percorso 1/2/3 byte), potenza TX, posizione, password admin, advert, sincronizzazione dell'ora, riavvio. / Configuration: name, **radio with drop-down menus** (regional presets as in the app, frequency, bandwidth, SF, CR, path hash size 1/2/3 bytes), TX power, position, admin password, advert, clock sync, reboot.
 - Console per gli altri comandi (alcuni, come la chiave privata, restano solo da seriale). / Console for other commands (some, like the private key, stay serial-only).
