@@ -14,7 +14,7 @@ def replace_once(text, old, new):
 
 
 def apply(root, board):
-    if board not in ("ThinkNode G3", "Heltec V3"):
+    if board not in ("ThinkNode G3", "Heltec V3", "Heltec V4 OLED"):
         raise ValueError("Secure patch is repeater-only")
     example = root / "examples/simple_repeater"
     header = example / "MyMesh.h"
@@ -69,11 +69,12 @@ def apply(root, board):
 """)
     web = root / "variants/thinknode_g3/G3Web.cpp"
     w = None
-    if board == "Heltec V3":
-        # A V3 build must never include the custom Wi-Fi/WebUI.
+    if board in ("Heltec V3", "Heltec V4 OLED"):
+        # Heltec repeater builds must never include the custom Wi-Fi/WebUI.
+        variant = "heltec_v3" if board == "Heltec V3" else "heltec_v4"
         for f in ("G3Web.cpp", "G3Web.h"):
-            if (root / "variants/heltec_v3" / f).exists():
-                raise RuntimeError("Unexpected V3 WebUI source")
+            if (root / "variants" / variant / f).exists():
+                raise RuntimeError("Unexpected Heltec WebUI source")
     elif web.exists():
         w = replace_once(web.read_text(),
                          '<label>Potenza TX (dBm)</label>\n',
@@ -114,6 +115,6 @@ async function refresh(){""")
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--board", required=True, choices=["ThinkNode G3", "Heltec V3"])
+    parser.add_argument("--board", required=True, choices=["ThinkNode G3", "Heltec V3", "Heltec V4 OLED"])
     args = parser.parse_args()
     apply(args.root, args.board)

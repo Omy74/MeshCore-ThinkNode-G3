@@ -10,11 +10,11 @@ The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull
 
 - **Coding rate 8** come predefinito (preset EU/UK Narrow 869.618 MHz, SF8, BW 62.5, CR8). / **Coding rate 8** as default (EU/UK Narrow preset).
 - **LED:** il LED blu (LoRa) si accende quando il nodo trasmette, il LED LINK quando riceve un pacchetto. / **LEDs:** the blue (LoRa) LED lights up on transmit, the LINK LED on receive.
-- **Risparmio energetico disattivato** per i repeater G3 e Heltec V3: restano in ascolto LoRa anche senza interfaccia web. / **Power saving disabled** for G3 and Heltec V3 repeaters: they keep listening on LoRa even without the web interface.
+- **Risparmio energetico disattivato** per i repeater G3, Heltec V3 e V4 OLED: restano in ascolto LoRa anche senza interfaccia web. / **Power saving disabled** for G3, Heltec V3 and V4 OLED repeaters: they keep listening on LoRa even without the web interface.
 - **Ethernet** reale sul G3 (CH390, DHCP), **modo Wi-Fi** (sempre acceso / spento / automatico), **sincronizzazione dell'ora via NTP**, **nomi dei vicini**. / Real **Ethernet** on the G3 (CH390, DHCP), **Wi-Fi mode** (always on / off / automatic), **NTP clock sync**, **neighbor names**.
 - **Room Server** per il G3 con **pagina web dei messaggi** (leggere e scrivere), opzionale. / **Room Server** build for the G3 with an optional **web messages page** (read and write).
 - **Interfaccia web** (opzionale, solo G3) per stato e configurazione. / **Web interface** (optional, G3 only) for status and configuration.
-- **Filtro gruppi Secure** sui repeater G3 e V3, configurabile da CLI LoRa o seriale e dalla web UI del G3. / **Secure group filter** on G3 and V3 repeaters, configurable through LoRa or serial CLI and the G3 web UI.
+- **Filtro gruppi Secure** sui repeater G3, V3 e V4 OLED, configurabile da CLI LoRa o seriale e dalla web UI del G3. / **Secure group filter** on G3, V3 and V4 OLED repeaters, configurable through LoRa or serial CLI and the G3 web UI.
 
 ## Attenzione: password / Warning: password
 
@@ -27,12 +27,12 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
 
 1. Fai un **Fork** di questo repository (devi avere nella radice anche `G3Web.h` e `G3Web.cpp`). / **Fork** this repository (`G3Web.h` and `G3Web.cpp` must stay in the repository root).
 2. **Actions → Build repeater → Run workflow**.
-3. Scegli la **scheda** (`ThinkNode G3`, `ThinkNode G3 Room Server` o `Heltec V3`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3`, `ThinkNode G3 Room Server` or `Heltec V3`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
+3. Scegli la **scheda** (`ThinkNode G3`, `ThinkNode G3 Room Server`, `Heltec V3` o `Heltec V4 OLED`), scrivi **una tua password admin** (solo lettere e numeri) e un nome (vuoto = nome predefinito), poi avvia. / Pick the **board** (`ThinkNode G3`, `ThinkNode G3 Room Server`, `Heltec V3` or `Heltec V4 OLED`), enter **your own admin password** (letters and numbers only) and a name (empty = default name), then run.
    - `link_led_level`: solo G3, polarità del LED LINK, **LOW** (predefinito). / G3 only, LINK LED polarity, **LOW** (default).
-   - `web_ui`: includi l'interfaccia web (solo G3, predefinito: sì; ignorato sulla V3). / include the web interface (G3 only, default: yes; ignored on V3).
+   - `web_ui`: includi l'interfaccia web (solo G3, predefinito: sì; ignorato su V3/V4). / include the web interface (G3 only, default: yes; ignored on V3/V4).
    - Solo Room Server / Room Server only: `room_password` (password per entrare nella stanza dall'app; vuota = `hello`), `messages_port` (porta della pagina messaggi, predefinita `8080`, non 80) e `messages_password` (obbligatoria con `web_ui`: 4–32 lettere/numeri, **diversa** dalla password admin e da quella della stanza). / `room_password` (password to join the room from the app; empty = `hello`), `messages_port` (messages page port, default `8080`, not 80) and `messages_password` (required with `web_ui`: 4–32 letters/numbers, **different** from the admin and room passwords).
    - Con `web_ui` disattivato si ottiene un room server semplice, senza Wi-Fi né pagine. / With `web_ui` off you get a plain room server with no Wi-Fi or pages.
-4. Con la spunta verde scarica `g3-repeater`, `g3-room-server` (o `v3-repeater`) da *Artifacts*. / When it is green, download `g3-repeater`, `g3-room-server` (or `v3-repeater`) from *Artifacts*.
+4. Con la spunta verde scarica `g3-repeater`, `g3-room-server` (o `v3-repeater`, `v4-repeater`) da *Artifacts*. / When it is green, download `g3-repeater`, `g3-room-server` (or `v3-repeater`, `v4-repeater`) from *Artifacts*.
 5. **Cancella l'esecuzione** dal tuo fork: la password resta visibile e finisce nel firmware. / **Delete the run** from your fork: the password stays visible and is embedded in the firmware.
 
 ### Heltec V3 (sperimentale / experimental)
@@ -40,9 +40,14 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
 Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, sempre in ascolto LoRa e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **La nuova versione è da collaudare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
 Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, continuous LoRa reception and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **The new version requires hardware testing.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
 
+### Heltec V4 OLED (sperimentale / experimental)
+
+Scegli `Heltec V4 OLED` per il target nativo MeshCore `heltec_v4_repeater` (non TFT). Stesse funzionalità della V3; il driver radio, l'amplificatore RF e la potenza predefinita della scheda restano invariati. **Da compilare e collaudare su hardware.** Prima del flash verifica dimensione flash e layout della scheda.
+Select `Heltec V4 OLED` for the upstream MeshCore target `heltec_v4_repeater` (not TFT). Same features as V3; the board-specific radio driver, RF amplifier and default TX power remain unchanged. **Build and hardware testing pending.** Check the board's flash size and layout before flashing.
+
 ## Modalità Secure / Secure mode
 
-Solo i repeater G3 e Heltec V3; il Room Server non cambia. / G3 and Heltec V3 repeaters only; the Room Server is unchanged.
+Solo i repeater G3, Heltec V3 e V4 OLED; il Room Server non cambia. / G3, Heltec V3 and V4 OLED repeaters only; the Room Server is unchanged.
 
 | Traffico / traffic | Normal | Secure Only |
 |---|---|---|
