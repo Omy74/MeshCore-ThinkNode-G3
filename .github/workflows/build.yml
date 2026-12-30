@@ -241,8 +241,9 @@ jobs:
                   s = s.replace(b2, b2 + '      g3web_note_name(id.pub_key, parser.getName());\n')
                   open(m, 'w').write(s)
 
-          # Repeater: sempre in ascolto, anche senza interfaccia web.
-          if not ROOM:
+          # Solo G3 repeater: sempre acceso per mantenere Wi-Fi/Ethernet.
+          # Heltec V3/V4: conserva il light sleep e risveglio IRQ LoRa originali.
+          if G3 and not ROOM:
               m = 'examples/simple_repeater/main.cpp'
               s = open(m).read()
               ps = 'if (the_mesh.getNodePrefs()->powersaving_enabled && !the_mesh.hasPendingWork()) {'

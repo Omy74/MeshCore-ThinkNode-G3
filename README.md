@@ -10,7 +10,7 @@ The G3 hardware variant is not yet in MeshCore's main branch: it comes from pull
 
 - **Coding rate 8** come predefinito (preset EU/UK Narrow 869.618 MHz, SF8, BW 62.5, CR8). / **Coding rate 8** as default (EU/UK Narrow preset).
 - **LED:** il LED blu (LoRa) si accende quando il nodo trasmette, il LED LINK quando riceve un pacchetto. / **LEDs:** the blue (LoRa) LED lights up on transmit, the LINK LED on receive.
-- **Risparmio energetico disattivato** per i repeater G3, Heltec V3 e V4 OLED: restano in ascolto LoRa anche senza interfaccia web. / **Power saving disabled** for G3, Heltec V3 and V4 OLED repeaters: they keep listening on LoRa even without the web interface.
+- **Risparmio energetico:** il G3 repeater (alimentato dalla rete, con interfaccia web) resta sempre acceso; Heltec V3 e V4 OLED conservano il light sleep originale dell’ESP32 con risveglio su ricezione LoRa, attivabile via CLI. / **Power saving:** the mains-powered G3 repeater (with web UI) stays awake; Heltec V3 and V4 OLED retain the upstream ESP32 light sleep with LoRa RX wakeup, selectable via CLI.
 - **Ethernet** reale sul G3 (CH390, DHCP), **modo Wi-Fi** (sempre acceso / spento / automatico), **sincronizzazione dell'ora via NTP**, **nomi dei vicini**. / Real **Ethernet** on the G3 (CH390, DHCP), **Wi-Fi mode** (always on / off / automatic), **NTP clock sync**, **neighbor names**.
 - **Room Server** per il G3 con **pagina web dei messaggi** (leggere e scrivere), opzionale. / **Room Server** build for the G3 with an optional **web messages page** (read and write).
 - **Interfaccia web** (opzionale, solo G3) per stato e configurazione. / **Web interface** (optional, G3 only) for status and configuration.
@@ -37,13 +37,24 @@ Non vengono distribuiti binari: il firmware si compila online dal proprio fork. 
 
 ### Heltec V3 (sperimentale / experimental)
 
-Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, sempre in ascolto LoRa e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **La nuova versione è da collaudare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
-Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, continuous LoRa reception and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **The new version requires hardware testing.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
+Scegliendo `Heltec V3` si compila il ripetitore con coding rate 8, senza WebUI, con risparmio energetico opzionale e ricevitore LoRa attivo, e con filtro gruppi Secure via CLI. Il LED LINK e la polarità sono solo per il G3. **La nuova versione è da collaudare su hardware.** Il flash usa gli stessi indirizzi (`0x0`, `0x8000`, `0x10000`).
+Choosing `Heltec V3` builds the repeater with coding rate 8, no WebUI, optional power saving with LoRa reception maintained, and CLI-controlled Secure group filtering. The LINK LED and polarity are G3 only. **The new version requires hardware testing.** Flashing uses the same addresses (`0x0`, `0x8000`, `0x10000`).
 
 ### Heltec V4 OLED (sperimentale / experimental)
 
 Scegli `Heltec V4 OLED` per il target nativo MeshCore `heltec_v4_repeater` (non TFT). Stesse funzionalità della V3; il driver radio, l'amplificatore RF e la potenza predefinita della scheda restano invariati. **Da compilare e collaudare su hardware.** Prima del flash verifica dimensione flash e layout della scheda.
 Select `Heltec V4 OLED` for the upstream MeshCore target `heltec_v4_repeater` (not TFT). Same features as V3; the board-specific radio driver, RF amplifier and default TX power remain unchanged. **Build and hardware testing pending.** Check the board's flash size and layout before flashing.
+
+## Risparmio energetico Heltec V3/V4 / Heltec V3/V4 power saving
+
+Il G3 repeater resta sempre acceso; il Room Server non cambia. Per i repeater Heltec, i comandi MeshCore originali abilitano il light sleep dell’ESP32 (non deep sleep) quando non c’è lavoro in coda, dopo i primi due minuti dall’avvio. Il SX1262 resta in ricezione: il suo IRQ risveglia l’ESP32 quando arriva un pacchetto; un timer lo risveglia periodicamente per le attività programmate. Il firmware conserva le preferenze esistenti: per attivarlo usa `powersaving on`. Il comportamento va verificato su hardware.
+The G3 repeater remains awake; the Room Server is unchanged. For Heltec repeaters, the upstream MeshCore commands enable ESP32 light sleep (not deep sleep) when there is no pending work, after the first two minutes from boot. SX1262 stays in RX: its IRQ wakes the ESP32 on packet reception, and a timer wakes it periodically for scheduled tasks. Existing preferences are preserved; enable with `powersaving on`. Hardware validation is required.
+
+```text
+powersaving
+powersaving on
+powersaving off
+```
 
 ## Modalità Secure / Secure mode
 
